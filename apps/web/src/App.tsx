@@ -291,6 +291,18 @@ function useDesk(asOf: string) {
   const lastKey = useRef(0);
   const burst = useRef(false);
 
+  function clearScan() {
+    setPayload("");
+    setFront({});
+    setFrontText("");
+    setHint("auto");
+    setBlocked(false);
+    setResult(null);
+    setGate("");
+    setGateCode("");
+    setOverrideNote("");
+  }
+
   function chooseStore(id: string) {
     setStoreId(id);
     sessionStorage.setItem("vizion-id-store", id);
@@ -370,7 +382,7 @@ function useDesk(asOf: string) {
   return {
     session, scenarios, storeId, chooseStore, cashierId, setCashierId, registerId, setRegisterId,
     payload, setPayload, frontText, setFrontText, front, setFront, hint, setHint, blocked, setBlocked,
-    result, gate, gateCode, busy, overrideNote, managerId, setManagerId, reason, setReason, applyScenario, execute, onScanKey, recordOverride,
+    result, gate, gateCode, busy, overrideNote, managerId, setManagerId, reason, setReason, applyScenario, execute, onScanKey, recordOverride, clearScan,
   };
 }
 
@@ -398,6 +410,7 @@ function Desk({ embed }: { embed: boolean }) {
         <MobileScan
           frontBlocked={frontBlocked}
           busy={desk.busy}
+          onRescan={desk.clearScan}
           onVerify={(payload, frontText) => {
             const military = looksLikeMilitary(payload);
             desk.setPayload(payload);

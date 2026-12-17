@@ -43,7 +43,7 @@ On a phone, sign-in opens a Scan ID screen. The test bench, paste box, document 
 
 Scan ID opens the rear camera (`facingMode: environment`, inline playback, 1920×1080 when the phone allows it). A card-shaped frame stays grey until the barcode or MRZ is in view, then turns green and captures on its own. PDF417 is decoded with `zxing-wasm` in the browser. iOS Safari has no `BarcodeDetector`, so the decoder does not depend on it. Take photo uses the native camera (`capture="environment"`) when glare makes the live picture hard to read. The document type and issuing jurisdiction are detected from that scan. There is no document-type picker on the phone.
 
-The front step uses the same frame. It turns green after the card is sharp, bright, and steady, then reads the print with `tesseract.js` and compares it to the barcode. The pixels are wiped as soon as the text is read. Nothing is uploaded to an OCR service. The WASM, worker, and English traineddata are served from `/vision/` on this same host.
+The front step uses the same frame. It stays grey until all four card edges sit in the guide and the printed text is sharp, then turns green, reads the print with `tesseract.js`, and compares it to the barcode. Rescan Back Barcode returns to the barcode camera in one tap. The pixels are wiped as soon as the text is read. Nothing is uploaded to an OCR service. The WASM, worker, and English traineddata are served from `/vision/` on this same host.
 
 A U.S. military barcode skips the front camera and shows the 18 U.S.C. § 701 notice. Live camera requires HTTPS. If permission is denied, or the page is not a secure context, the screen explains how to allow the camera in Safari and keeps Take Photo available.
 

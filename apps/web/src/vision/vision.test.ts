@@ -8,8 +8,31 @@ import { existsSync } from "node:fs";
 import { visionAssets } from "./assets.js";
 import { cameraErrorMessage } from "./camera.js";
 import { visionPathsAreLocal } from "./paths.js";
-import { GuideTracker, guideRect, type PixelImage } from "./frame.js";
+import { FRONT_HINT, GuideTracker, guideRect, type PixelImage } from "./frame.js";
 import { bytesToLatin1, discardPixels, extractMrz, looksLikeMilitary, payloadFromRead } from "./text.js";
+
+function licenseCard(width: number, height: number, kind: "sharp" | "soft" | "washed", shift = 0): PixelImage {
+  const box = guideRect(width, height);
+  const paper = kind === "washed" ? 246 : 226;
+  const ink = kind === "washed" ? 236 : kind === "soft" ? 198 : 16;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const localX = x - shift;
+      const inside = localX >= box.x && localX < box.x + box.width && y >= box.y && y < box.y + box.height;
+      const border = inside && (localX < box.x + 5 || localX >= box.x + box.width - 5 || y < box.y + 5 || y >= box.y + box.height - 5);
+      const textBand = inside && y > box.y + box.height * 0.28 && y < box.y + box.height * 0.72 && localX > box.x + box.width * 0.24 && localX < box.x + box.width * 0.76;
+      const glyph = kind === "soft" ? Math.floor((localX - box.x) / 7) % 2 === 0 : (localX - box.x) % 2 === 0;
+      const value = !inside ? 72 : border ? 14 : textBand && glyph ? ink : paper;
+      const index = (y * width + x) * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
 
 function pixels(width: number, height: number, pixel: (x: number, y: number) => number): PixelImage {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -66,23 +89,44 @@ describe("on-device vision helpers", () => {
     expect(Array.from(pixels)).toEqual([0, 0, 0]);
   });
 
-  it("keeps the guide grey until a sharp card is steady", () => {
+  it("turns green only when card edges and interior text are steady", () => {
     const box = guideRect(390, 844);
     expect(box.width / box.height).toBeGreaterThan(1.5);
     expect(box.width / box.height).toBeLessThan(1.7);
-    const sharp = pixels(320, 180, (x) => (x % 2 === 0 ? 24 : 220));
+    const card = licenseCard(320, 180, "sharp");
     const tracker = new GuideTracker();
-    expect(tracker.push(sharp).tone).toBe("grey");
-    expect(tracker.push(sharp).tone).toBe("grey");
-    expect(tracker.push(sharp).steady).toBe(2);
-    expect(tracker.push(sharp).tone).toBe("green");
-    const blank = new GuideTracker();
-    expect(blank.push(pixels(320, 180, () => 128)).tone).toBe("grey");
-    expect(blank.push(pixels(320, 180, () => 12)).presence).toBeLessThan(5);
-    expect(blank.push(pixels(320, 180, () => 250)).tone).toBe("grey");
+    const first = tracker.push(card);
+    expect(first.edges).toBe(true);
+    expect(first.textClear).toBe(true);
+    expect(first.tone).toBe("grey");
+    expect(first.hint).toBe(FRONT_HINT.text);
+    const second = tracker.push(card);
+    expect(second.steady).toBe(2);
+    expect(second.tone).toBe("green");
+    expect(second.hint).toBe(FRONT_HINT.capture);
+
+    const blank = new GuideTracker().push(pixels(320, 180, () => 128));
+    expect(blank.edges).toBe(false);
+    expect(blank.hint).toBe(FRONT_HINT.edges);
+    expect(blank.tone).toBe("grey");
+
+    const stripes = new GuideTracker().push(pixels(320, 180, (x) => (x % 2 === 0 ? 24 : 220)));
+    expect(stripes.edges).toBe(false);
+    expect(stripes.hint).toBe(FRONT_HINT.edges);
+
+    const soft = new GuideTracker().push(licenseCard(320, 180, "soft"));
+    expect(soft.edges).toBe(true);
+    expect(soft.textClear).toBe(false);
+    expect(soft.hint).toBe(FRONT_HINT.text);
+    expect(soft.tone).toBe("grey");
+
+    const washed = new GuideTracker().push(licenseCard(320, 180, "washed"));
+    expect(washed.textClear).toBe(false);
+    expect(washed.tone).toBe("grey");
+
     const moving = new GuideTracker();
-    moving.push(sharp);
-    const shifted = pixels(320, 180, (x) => (x % 2 === 0 ? 220 : 24));
+    moving.push(card);
+    const shifted = licenseCard(320, 180, "sharp", 10);
     expect(moving.push(shifted).still).toBe(false);
     expect(moving.push(shifted).tone).toBe("grey");
   });

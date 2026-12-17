@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { prepareBarcodeReader, readBarcode } from "./vision/barcode.js";
 import { attachStream, cameraErrorMessage, openRearCamera, stopStream } from "./vision/camera.js";
 import { decodeBackBlob, readFrontBlob } from "./vision/decode.js";
-import { GuideTracker } from "./vision/frame.js";
+import { FRONT_HINT, GuideTracker } from "./vision/frame.js";
 import { frameFromVideo } from "./vision/image.js";
 import { loadOcrWorker, recognizeText } from "./vision/ocr.js";
 import { discardPixels, extractScanText, looksLikeMilitary } from "./vision/text.js";
@@ -17,10 +17,12 @@ export function MobileScan({
   frontBlocked,
   busy,
   onVerify,
+  onRescan,
 }: {
   frontBlocked: boolean;
   busy: boolean;
   onVerify: (payload: string, frontText?: string) => void;
+  onRescan?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onVerifyRef = useRef(onVerify);
@@ -31,11 +33,15 @@ export function MobileScan({
   const [step, setStep] = useState<Step>("back");
   const [cameraOn, setCameraOn] = useState(false);
   const [tone, setTone] = useState<"grey" | "green">("grey");
+  const [frontHint, setFrontHint] = useState<string>(FRONT_HINT.edges);
   const [militaryHit, setMilitaryHit] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const toneRef = useRef(tone);
+  const hintRef = useRef(frontHint);
+  const onRescanRef = useRef(onRescan);
+  onRescanRef.current = onRescan;
   const secure = typeof window === "undefined" || window.isSecureContext;
   stepRef.current = step;
 
@@ -43,6 +49,12 @@ export function MobileScan({
     if (toneRef.current === next) return;
     toneRef.current = next;
     setTone(next);
+  }
+
+  function paintHint(next: string) {
+    if (hintRef.current === next) return;
+    hintRef.current = next;
+    setFrontHint(next);
   }
 
   function showMilitaryNotice(found: string) {
@@ -75,8 +87,6 @@ export function MobileScan({
     const canvas = document.createElement("canvas");
     const tracker = new GuideTracker();
     let armFrontAt = 0;
-    let frontSamples = 0;
-    let sawMotion = stepRef.current === "front";
     const toneNow = { value: "grey" as "grey" | "green" };
 
     const mark = (next: "grey" | "green") => {
@@ -141,21 +151,20 @@ export function MobileScan({
                 return;
               }
               tracker.reset();
-              frontSamples = 0;
-              sawMotion = false;
               armFrontAt = performance.now() + 700;
               mark("grey");
+              paintHint(FRONT_HINT.edges);
               commitBack(found);
             }
           } else if (stepRef.current === "front") {
-            if (performance.now() < armFrontAt) mark("grey");
-            else {
+            if (performance.now() < armFrontAt) {
+              mark("grey");
+              paintHint(FRONT_HINT.edges);
+            } else {
               const decision = tracker.push(frame);
-              frontSamples += 1;
-              if (frontSamples > 1 && !decision.still) sawMotion = true;
-              const ready = sawMotion && decision.tone === "green";
-              mark(ready ? "green" : "grey");
-              if (ready && !stopped && !lockRef.current) {
+              mark(decision.tone);
+              paintHint(decision.hint);
+              if (decision.tone === "green" && !stopped && !lockRef.current) {
                 lockRef.current = true;
                 try {
                   await wait(220);
@@ -163,6 +172,7 @@ export function MobileScan({
                   if (!text || stopped) {
                     mark("grey");
                     tracker.reset();
+                    paintHint(FRONT_HINT.text);
                     if (!stopped) setError("No printed text was found. Hold the front steady in the frame, or take a photo. The picture was discarded.");
                   } else {
                     stopped = true;
@@ -203,6 +213,7 @@ export function MobileScan({
   function startCamera(next: Step) {
     setError("");
     paintTone("grey");
+    paintHint(FRONT_HINT.edges);
     setStep(next);
     stepRef.current = next;
     if (next === "back") {
@@ -210,6 +221,19 @@ export function MobileScan({
       setMilitaryHit(false);
     }
     setCameraOn(true);
+  }
+
+  function rescanBack() {
+    onRescanRef.current?.();
+    payloadRef.current = "";
+    setMilitaryHit(false);
+    setError("");
+    setStatus("");
+    paintTone("grey");
+    paintHint(FRONT_HINT.edges);
+    setStep("back");
+    stepRef.current = "back";
+    if (!cameraOn) setCameraOn(true);
   }
 
   function stopCamera() {
@@ -323,7 +347,7 @@ export function MobileScan({
 
   const locked = busy || reading;
   const showMilitary = militaryHit || frontBlocked;
-  const prompt = step === "front" ? "Place front of ID in frame" : "Place back of ID in frame";
+  const prompt = step === "front" ? frontHint : "Place back of ID in frame";
 
   return (
     <section className="camera-flow" id="camera" data-testid="camera-flow" data-step={step}>
@@ -383,6 +407,9 @@ export function MobileScan({
         </section>
       ) : step === "front" ? (
         <>
+          <button type="button" className="camera-go camera-alt" data-testid="rescan-back" disabled={locked} onClick={rescanBack}>
+            Rescan Back Barcode
+          </button>
           <label className="camera-go camera-alt camera-quiet">
             Take photo
             <input data-testid="front-photo" type="file" accept="image/*" capture="environment" disabled={locked || !payloadRef.current} onChange={(event) => void onFrontPhoto(event)} />
@@ -393,9 +420,14 @@ export function MobileScan({
         </>
       ) : null}
       {step === "done" ? (
-        <button type="button" className="camera-alt" data-testid="camera-again" onClick={() => { setStep("back"); stepRef.current = "back"; payloadRef.current = ""; setMilitaryHit(false); setStatus(""); setError(""); paintTone("grey"); }}>
-          Scan another ID
-        </button>
+        <div className="scan-actions">
+          <button type="button" className="camera-alt" data-testid="rescan-back" onClick={rescanBack}>
+            Rescan Back Barcode
+          </button>
+          <button type="button" className="camera-alt" data-testid="camera-again" onClick={() => { onRescanRef.current?.(); setStep("back"); stepRef.current = "back"; payloadRef.current = ""; setMilitaryHit(false); setStatus(""); setError(""); paintTone("grey"); }}>
+            Scan Next ID
+          </button>
+        </div>
       ) : null}
     </section>
   );
