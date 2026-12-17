@@ -70,7 +70,9 @@ function Verdict({ result, gate, gateCode }: { result: ScanResult | null; gate: 
   }
   return (
     <section className={`banner ${result.verdict.toLowerCase()}`} data-audit={result.auditId ?? ""}>
-      <p className="kicker">{result.documentTypeLabel}</p>
+      <p className="kicker">Detected</p>
+      <p className="detected" data-testid="detected-document">{result.documentTypeLabel}</p>
+      <p className="detected-jurisdiction" data-testid="detected-jurisdiction">{result.jurisdiction ? `${result.jurisdiction.name} · ${result.jurisdiction.code}` : "Issuing jurisdiction was not read"}</p>
       <h2 data-testid="verdict">{result.verdict}</h2>
       <p data-testid="cashier-message">{result.cashierMessage}</p>
       <dl className="facts">
@@ -397,11 +399,11 @@ function Desk({ embed }: { embed: boolean }) {
           frontBlocked={frontBlocked}
           busy={desk.busy}
           onVerify={(payload, frontText) => {
-            const military = desk.hint === "military" || frontBlocked || looksLikeMilitary(payload);
+            const military = looksLikeMilitary(payload);
             desk.setPayload(payload);
+            desk.setHint(military ? "military" : "auto");
+            desk.setBlocked(military);
             if (military) {
-              desk.setHint("military");
-              desk.setBlocked(true);
               desk.setFront({});
               desk.setFrontText("");
             } else if (frontText !== undefined) {
@@ -411,18 +413,19 @@ function Desk({ embed }: { embed: boolean }) {
               payload,
               front: military || frontText === undefined ? undefined : desk.front,
               frontText: military || frontText === undefined ? undefined : frontText,
-              hint: military ? "military" : desk.hint,
+              hint: military ? "military" : "auto",
               blocked: military,
             });
           }}
         />
+        <div className="bench-only">
         <div className="meta">
           <StoreSelect storeId={desk.storeId} onChange={desk.chooseStore} stores={desk.session.stores} />
           <label>Cashier<input data-testid="cashier-id" value={desk.cashierId} onChange={(event) => desk.setCashierId(event.target.value)} /></label>
           <label>Register<input data-testid="register-id" value={desk.registerId} onChange={(event) => desk.setRegisterId(event.target.value)} /></label>
           <label>
             Document
-            <select value={desk.hint} onChange={(event) => {
+            <select data-testid="document-hint" value={desk.hint} onChange={(event) => {
               const next = event.target.value as DocumentHint;
               desk.setHint(next);
               if (next === "military") {
@@ -474,12 +477,15 @@ function Desk({ embed }: { embed: boolean }) {
             ))}
           </div>
         ) : null}
+        </div>
       </div>
       <div className="decision">
         <Verdict result={desk.gate ? null : desk.result} gate={desk.gate} gateCode={desk.gateCode} />
-        <Checks checks={desk.result?.checks ?? []} />
-        <Override result={desk.result} note={desk.overrideNote} managerId={desk.managerId} reason={desk.reason} onManager={desk.setManagerId} onReason={desk.setReason} onSubmit={() => void desk.recordOverride()} />
-        {embed ? null : <Skip storeId={desk.storeId} cashierId={desk.cashierId} registerId={desk.registerId} />}
+        <div className="bench-only">
+          <Checks checks={desk.result?.checks ?? []} />
+          <Override result={desk.result} note={desk.overrideNote} managerId={desk.managerId} reason={desk.reason} onManager={desk.setManagerId} onReason={desk.setReason} onSubmit={() => void desk.recordOverride()} />
+          {embed ? null : <Skip storeId={desk.storeId} cashierId={desk.cashierId} registerId={desk.registerId} />}
+        </div>
       </div>
     </div>
   );
@@ -661,6 +667,7 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="top-meta">
           <span data-testid="transport">{transportLabel(session.mode)}</span>
           <span data-testid="rules-version">{session.rules.manifest.version}</span>
+          <BenchToggle />
           <SignOut />
         </div>
       </header>
@@ -689,11 +696,12 @@ export function App() {
     <div className="embed-app">
       <header className="top">
         <Wordmark />
-        <div className="top-meta">
-          <Transport />
-          <SignOut />
-          <a href="/">Full console</a>
-        </div>
+          <div className="top-meta">
+            <Transport />
+            <BenchToggle />
+            <SignOut />
+            <a href="/">Full console</a>
+          </div>
       </header>
       <main><Desk embed /></main>
     </div>
@@ -704,6 +712,33 @@ export function App() {
 function Transport() {
   const session = useSession();
   return <span data-testid="transport">{transportLabel(session.mode)}</span>;
+}
+
+function BenchToggle() {
+  const [open, setOpen] = useState(false);
+  const path = usePath();
+  useEffect(() => {
+    document.body.dataset.bench = open ? "open" : "scan";
+  }, [open]);
+  return (
+    <button
+      type="button"
+      className="bench-toggle"
+      data-testid="bench-toggle"
+      aria-expanded={open}
+      onClick={() => {
+        if (open) {
+          setOpen(false);
+          if (path !== "/" && path !== "/embed") {
+            window.history.pushState({}, "", "/");
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }
+        } else setOpen(true);
+      }}
+    >
+      {open ? "Scan ID" : "Menu"}
+    </button>
+  );
 }
 
 function SignOut() {
