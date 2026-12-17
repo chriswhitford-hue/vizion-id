@@ -31,6 +31,8 @@ export interface AuditRecord {
 
 export interface SessionState {
   mode: "checking" | "server" | "device";
+  auth: "checking" | "open" | "required" | "signed-in" | "misconfigured";
+  user: string | null;
   rules: RulesPack;
   stores: StoreRecord[];
   audit: AuditRecord[];
@@ -67,6 +69,8 @@ const SESSION_KEY = "vizion-id-device-session";
 
 let state: SessionState = {
   mode: "checking",
+  auth: "checking",
+  user: null,
   rules: getDefaultRules(),
   stores: SEED.map((store) => ({ ...store })),
   audit: [],
@@ -116,20 +120,88 @@ async function readJson(response: Response): Promise<unknown> {
   return JSON.parse(text) as unknown;
 }
 
+async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, { credentials: "same-origin", cache: "no-store", ...init });
+  if (response.status === 401 || response.status === 503) {
+    try {
+      const body = (await response.clone().json()) as { code?: string };
+      if (body.code === "AUTH_REQUIRED") state = { ...state, auth: "required", user: null, mode: "server" };
+      if (body.code === "AUTH_NOT_CONFIGURED") state = { ...state, auth: "misconfigured", user: null, mode: "server" };
+      if (body.code === "AUTH_REQUIRED" || body.code === "AUTH_NOT_CONFIGURED") emit();
+    } catch {
+      // A non-JSON denial still leaves the caller to handle the status.
+    }
+  }
+  return response;
+}
+
+export async function login(username: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  const response = await apiFetch("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const body = (await readJson(response)) as { error?: string; code?: string };
+  if (!response.ok) return { ok: false, error: body.error ?? "Those credentials were not accepted." };
+  await boot();
+  return { ok: true };
+}
+
+export async function logout(): Promise<void> {
+  await apiFetch("/api/v1/auth/logout", { method: "POST" });
+  state = {
+    ...state,
+    mode: "server",
+    auth: "required",
+    user: null,
+    audit: [],
+    rulesError: null,
+  };
+  emit();
+}
+
 export async function boot(): Promise<void> {
   try {
-    const healthResponse = await fetch("/api/v1/health");
+    const meResponse = await apiFetch("/api/v1/auth/me");
+    if (meResponse.status === 503) {
+      state = { ...state, mode: "server", auth: "misconfigured", user: null };
+      emit();
+      return;
+    }
+    const me = (await readJson(meResponse)) as { required?: boolean; authenticated?: boolean; user?: string };
+    if (me.required && !me.authenticated) {
+      state = { ...state, mode: "server", auth: "required", user: null, audit: [] };
+      emit();
+      return;
+    }
+    state = { ...state, auth: me.required ? "signed-in" : "open", user: me.required && typeof me.user === "string" ? me.user : null };
+  } catch {
+    state = { ...state, mode: "device", auth: "open", user: null };
+    restoreDevice();
+    emit();
+    return;
+  }
+  try {
+    const healthResponse = await apiFetch("/api/v1/health");
     const health = (await readJson(healthResponse)) as { product?: string };
-    if (!healthResponse.ok || health.product !== "vizion-id") throw new Error("local api unavailable");
+    if (!healthResponse.ok || health.product !== "vizion-id") {
+      if (state.auth === "signed-in") {
+        state = { ...state, mode: "server", rulesError: "The register could not load after sign-in." };
+        emit();
+        return;
+      }
+      throw new Error("local api unavailable");
+    }
     const [rulesResponse, storesResponse, auditResponse] = await Promise.all([
-      fetch("/api/v1/rules"),
-      fetch("/api/v1/stores"),
-      fetch("/api/v1/audit"),
+      apiFetch("/api/v1/rules"),
+      apiFetch("/api/v1/stores"),
+      apiFetch("/api/v1/audit"),
     ]);
     const rules = (await readJson(rulesResponse)) as RulesPack;
     const storesBody = (await readJson(storesResponse)) as { stores: StoreRecord[] };
     const auditBody = (await readJson(auditResponse)) as { audit: AuditRecord[] };
     state = {
+      ...state,
       mode: "server",
       rules,
       stores: storesBody.stores,
@@ -177,7 +249,7 @@ export async function verifyScan(request: VerifyRequest): Promise<VerifyOutcome>
   const store = state.stores.find((item) => item.id === request.storeId);
   if (!store) return { ok: false, status: 404, code: "UNKNOWN_STORE", error: "Unknown store." };
   if (state.mode === "server") {
-    const response = await fetch("/api/v1/verify", {
+    const response = await apiFetch("/api/v1/verify", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -194,7 +266,7 @@ export async function verifyScan(request: VerifyRequest): Promise<VerifyOutcome>
     });
     const body = (await readJson(response)) as VerifyOutcome["result"] & { error?: string; code?: string };
     if (!response.ok) return { ok: false, status: response.status, code: body.code, error: body.error };
-    const auditResponse = await fetch(`/api/v1/audit?storeId=${encodeURIComponent(store.id)}`);
+    const auditResponse = await apiFetch(`/api/v1/audit?storeId=${encodeURIComponent(store.id)}`);
     const auditBody = (await readJson(auditResponse)) as { audit: AuditRecord[] };
     state = { ...state, audit: auditBody.audit };
     emit();
@@ -235,14 +307,14 @@ function hintOf(value: string | undefined): DocumentHint {
 
 export async function skipScan(storeId: string, cashierId: string, registerId: string, reason: string): Promise<{ ok: boolean; error?: string }> {
   if (state.mode === "server") {
-    const response = await fetch("/api/v1/verify/skip", {
+    const response = await apiFetch("/api/v1/verify/skip", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ storeId, cashierId, registerId, reason }),
     });
     const body = (await readJson(response)) as { error?: string };
     if (!response.ok) return { ok: false, error: body.error ?? "The skip was not recorded." };
-    const auditResponse = await fetch("/api/v1/audit");
+    const auditResponse = await apiFetch("/api/v1/audit");
     const auditBody = (await readJson(auditResponse)) as { audit: AuditRecord[] };
     state = { ...state, audit: auditBody.audit };
     emit();
@@ -287,7 +359,7 @@ export async function skipScan(storeId: string, cashierId: string, registerId: s
 
 export async function overrideScan(auditId: string, managerId: string, reason: string): Promise<{ ok: boolean; error?: string }> {
   if (state.mode === "server") {
-    const response = await fetch("/api/v1/verify/override", {
+    const response = await apiFetch("/api/v1/verify/override", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ auditId, managerId, reason }),
@@ -319,7 +391,7 @@ export async function overrideScan(auditId: string, managerId: string, reason: s
 
 export async function toggleStore(storeId: string, moduleEnabled: boolean): Promise<void> {
   if (state.mode === "server") {
-    const response = await fetch(`/api/v1/stores/${storeId}`, {
+    const response = await apiFetch(`/api/v1/stores/${storeId}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ moduleEnabled }),
@@ -339,14 +411,14 @@ export async function importRules(pack: unknown): Promise<{ ok: boolean; error?:
   const assembled = assembleRulesPack(pack as Parameters<typeof assembleRulesPack>[0]);
   if (!assembled.pack) return { ok: false, error: assembled.errors[0] ?? "Rules pack was rejected." };
   if (state.mode === "server") {
-    const response = await fetch("/api/v1/rules/import", {
+    const response = await apiFetch("/api/v1/rules/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(pack),
     });
     const body = (await readJson(response)) as { error?: string; details?: string[] };
     if (!response.ok) return { ok: false, error: body.details?.[0] ?? body.error ?? "Rules pack was rejected." };
-    const rules = (await readJson(await fetch("/api/v1/rules"))) as RulesPack;
+    const rules = (await readJson(await apiFetch("/api/v1/rules"))) as RulesPack;
     state = { ...state, rules };
     emit();
     return { ok: true };

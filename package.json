@@ -14,7 +14,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "npm run test -w @cds/id-verify-core && npm run test -w @cds/id-verify-api && npm run test -w @cds/id-verify-web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "start": "npm run build && npm run start -w @cds/id-verify-api"
+    "start": "npm run start -w @cds/id-verify-api"
   },
   "engines": {
     "node": ">=22"

@@ -6,3 +6,9 @@ data/
 playwright-report/
 test-results/
 *.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json

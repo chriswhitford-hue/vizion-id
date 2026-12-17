@@ -1,7 +1,12 @@
-import { extractFrontFromImage, listActiveChecks, todayIso, type Check, type DocumentHint, type FrontFields } from "@cds/id-verify-core";
+import { listActiveChecks, todayIso, type Check, type DocumentHint, type FrontFields } from "@cds/id-verify-core";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { getState, importRules, overrideScan, skipScan, subscribe, toggleStore, transportLabel, verifyScan, type AuditRecord, type VerifyOutcome } from "./client.js";
+import { getState, importRules, login, logout, overrideScan, skipScan, subscribe, toggleStore, transportLabel, verifyScan, type AuditRecord, type VerifyOutcome } from "./client.js";
+import { MobileScan } from "./MobileScan.js";
 import { buildScenarios, type Scenario } from "./samples.js";
+import { attachStream, cameraErrorMessage, openRearCamera, stopStream } from "./vision/camera.js";
+import { frameFromVideo, imageDataFromBlob } from "./vision/image.js";
+import { recognizeText } from "./vision/ocr.js";
+import { discardPixels, looksLikeMilitary } from "./vision/text.js";
 
 type ScanResult = NonNullable<VerifyOutcome["result"]>;
 
@@ -112,63 +117,92 @@ function FrontCapture({
   onText: (text: string) => void;
 }) {
   const [note, setNote] = useState("");
+  const [preview, setPreview] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (!preview) return;
+    let cancelled = false;
+    void (async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      const video = videoRef.current;
+      if (!video || cancelled) return;
+      try {
+        const stream = await openRearCamera();
+        if (cancelled) {
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
+        await attachStream(video, stream);
+      } catch (cause) {
+        if (!cancelled) {
+          setNote(cameraErrorMessage(cause));
+          setPreview(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      stopStream(videoRef.current);
+    };
+  }, [preview]);
 
   async function takePhoto() {
     setNote("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setNote("This register has no camera. Enter the front fields or paste OCR text. Nothing was saved.");
+    if (preview) {
+      stopStream(videoRef.current);
+      setPreview(false);
       return;
     }
-    let stream: MediaStream | null = null;
+    setPreview(true);
+  }
+
+  async function snapFront() {
+    const video = videoRef.current;
+    if (!video) return;
+    const canvas = document.createElement("canvas");
+    const frame = frameFromVideo(video, canvas, 2000);
+    stopStream(video);
+    setPreview(false);
+    canvas.width = 0;
+    canvas.height = 0;
+    if (!frame) {
+      setNote("The camera frame was empty. Nothing was saved.");
+      return;
+    }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      const video = document.createElement("video");
-      video.srcObject = stream;
-      await video.play();
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-      const context = canvas.getContext("2d");
-      context?.drawImage(video, 0, 0);
-      const pixels = context?.getImageData(0, 0, canvas.width, canvas.height);
-      if (pixels) {
-        const extracted = await extractFrontFromImage(pixels.data, canvas.width, canvas.height);
-        pixels.data.fill(0);
-        context?.clearRect(0, 0, canvas.width, canvas.height);
-        if (extracted.text) onText(extracted.text);
-        setNote(extracted.text ? "Front text was read locally and the snapshot was discarded." : "The snapshot was discarded. No local OCR engine is registered, so nothing was read and nothing was saved.");
-      }
+      const text = (await recognizeText(frame)).trim();
+      if (text) onText(text);
+      setNote(text ? "Front text was read locally and the snapshot was discarded." : "The snapshot was discarded. The on-device reader did not find printed text, and nothing was saved.");
     } catch {
-      setNote("The camera could not be opened. Enter the front fields instead. Nothing was saved.");
+      setNote("The on-device reader could not read that frame. The snapshot was discarded.");
     } finally {
-      stream?.getTracks().forEach((track) => track.stop());
+      discardPixels(frame.data);
     }
   }
 
   async function onFile(file: File) {
     setNote("");
-    if (file.type.startsWith("text") || file.name.toLowerCase().endsWith(".txt")) {
-      onText(await file.text());
-      setNote("OCR text loaded. The file was not stored.");
-      return;
+    try {
+      if (file.type.startsWith("text") || file.name.toLowerCase().endsWith(".txt")) {
+        onText(await file.text());
+        setNote("OCR text loaded. The file was not stored.");
+        return;
+      }
+      const pixels = await imageDataFromBlob(file, 2000);
+      try {
+        const text = (await recognizeText(pixels)).trim();
+        if (text) onText(text);
+        setNote(text ? "Front text was read locally and the image was discarded." : "The image was discarded. The on-device reader did not find printed text, and nothing was saved.");
+      } finally {
+        discardPixels(pixels.data);
+      }
+    } catch {
+      setNote("That image could not be read. It was discarded.");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
     }
-    const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext("2d");
-    context?.drawImage(bitmap, 0, 0);
-    const pixels = context?.getImageData(0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    if (pixels) {
-      const extracted = await extractFrontFromImage(pixels.data, canvas.width, canvas.height);
-      pixels.data.fill(0);
-      context?.clearRect(0, 0, canvas.width, canvas.height);
-      if (extracted.text) onText(extracted.text);
-      setNote(extracted.text ? "Front text was read locally and the image was discarded." : "The image was discarded. No local OCR engine is registered, so nothing was read and nothing was saved.");
-    }
-    if (fileRef.current) fileRef.current.value = "";
   }
 
   if (blocked) {
@@ -211,8 +245,14 @@ function FrontCapture({
         OCR text
         <textarea data-testid="front-text" value={frontText} onChange={(event) => onText(event.target.value)} placeholder={"LAST: Fellworth\nDOB: 04/02/1990\nDL: 506918473"} />
       </label>
+      {preview ? (
+        <>
+          <video ref={videoRef} className="viewfinder" data-testid="front-preview" playsInline muted autoPlay />
+          <button type="button" data-testid="front-capture-manual" onClick={() => void snapFront()}>Capture this frame</button>
+        </>
+      ) : null}
       <div className="row">
-        <button type="button" data-testid="front-camera" onClick={() => void takePhoto()}>Camera snapshot</button>
+        <button type="button" data-testid="front-camera" onClick={() => void takePhoto()}>{preview ? "Stop camera" : "Camera snapshot"}</button>
         <label className="file">
           Upload image or text
           <input ref={fileRef} data-testid="front-file" type="file" accept="image/*,.txt,text/plain" onChange={(event) => {
@@ -286,6 +326,9 @@ function useDesk(asOf: string) {
     setResult(outcome.result);
     setOverrideNote("");
     if (outcome.result.frontCaptureBlocked) setBlocked(true);
+    requestAnimationFrame(() => {
+      document.querySelector("[data-testid='verdict'], [data-testid='module-gate'], [data-testid='desk-error']")?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   function applyScenario(scenario: Scenario) {
@@ -346,9 +389,33 @@ function Desk({ embed }: { embed: boolean }) {
   const asOf = useMemo(() => todayIso(), []);
   const desk = useDesk(asOf);
   const groups = [...new Set(desk.scenarios.map((scenario) => scenario.group))];
+  const frontBlocked = desk.blocked || desk.hint === "military" || !!desk.result?.frontCaptureBlocked;
   return (
     <div className={embed ? "embed-grid" : "desk"}>
       <div className="capture">
+        <MobileScan
+          frontBlocked={frontBlocked}
+          busy={desk.busy}
+          onVerify={(payload, frontText) => {
+            const military = desk.hint === "military" || frontBlocked || looksLikeMilitary(payload);
+            desk.setPayload(payload);
+            if (military) {
+              desk.setHint("military");
+              desk.setBlocked(true);
+              desk.setFront({});
+              desk.setFrontText("");
+            } else if (frontText !== undefined) {
+              desk.setFrontText(frontText);
+            }
+            void desk.execute({
+              payload,
+              front: military || frontText === undefined ? undefined : desk.front,
+              frontText: military || frontText === undefined ? undefined : frontText,
+              hint: military ? "military" : desk.hint,
+              blocked: military,
+            });
+          }}
+        />
         <div className="meta">
           <StoreSelect storeId={desk.storeId} onChange={desk.chooseStore} stores={desk.session.stores} />
           <label>Cashier<input data-testid="cashier-id" value={desk.cashierId} onChange={(event) => desk.setCashierId(event.target.value)} /></label>
@@ -392,7 +459,7 @@ function Desk({ embed }: { embed: boolean }) {
           <button type="button" data-testid="verify-button" onClick={() => void desk.execute()} disabled={desk.busy}>{desk.busy ? "Checking" : "Verify"}</button>
           <button type="button" onClick={() => { desk.setPayload(""); desk.setFront({}); desk.setFrontText(""); desk.setBlocked(desk.hint === "military"); }}>Clear</button>
         </div>
-        <FrontCapture blocked={desk.blocked || desk.hint === "military" || !!desk.result?.frontCaptureBlocked} front={desk.front} frontText={desk.frontText} onFront={desk.setFront} onText={desk.setFrontText} />
+        <FrontCapture blocked={frontBlocked} front={desk.front} frontText={desk.frontText} onFront={desk.setFront} onText={desk.setFrontText} />
         {!embed ? (
           <div className="samples">
             {groups.map((group) => (
@@ -594,10 +661,12 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="top-meta">
           <span data-testid="transport">{transportLabel(session.mode)}</span>
           <span data-testid="rules-version">{session.rules.manifest.version}</span>
+          <SignOut />
         </div>
       </header>
       <div className="frame">
         <nav>
+          <a href="/#camera">Camera</a>
           <a href="/" aria-current={path === "/" ? "page" : undefined}>Test bench</a>
           <a href="/embed" aria-current={path === "/embed" ? "page" : undefined}>POS embed</a>
           <a href="/rules" aria-current={path === "/rules" ? "page" : undefined}>Rules</a>
@@ -615,25 +684,93 @@ export function App() {
   useEffect(() => {
     document.body.dataset.screen = path === "/embed" ? "embed" : "console";
   }, [path]);
-  if (path === "/embed") {
-    return (
-      <div className="embed-app">
-        <header className="top">
-          <Wordmark />
-          <div className="top-meta">
-            <Transport />
-            <a href="/">Full console</a>
-          </div>
-        </header>
-        <main><Desk embed /></main>
-      </div>
-    );
-  }
   const page = path === "/rules" ? <RulesPage /> : path === "/audit" ? <AuditPage /> : path === "/stores" ? <StoresPage /> : <Desk embed={false} />;
-  return <Shell>{page}</Shell>;
+  const screen = path === "/embed" ? (
+    <div className="embed-app">
+      <header className="top">
+        <Wordmark />
+        <div className="top-meta">
+          <Transport />
+          <SignOut />
+          <a href="/">Full console</a>
+        </div>
+      </header>
+      <main><Desk embed /></main>
+    </div>
+  ) : <Shell>{page}</Shell>;
+  return <AuthGate embed={path === "/embed"}>{screen}</AuthGate>;
 }
 
 function Transport() {
   const session = useSession();
   return <span data-testid="transport">{transportLabel(session.mode)}</span>;
+}
+
+function SignOut() {
+  const session = useSession();
+  if (session.auth !== "signed-in") return null;
+  return <button type="button" data-testid="sign-out" onClick={() => void logout()}>Sign out</button>;
+}
+
+function LoginScreen() {
+  const session = useSession();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (session.auth === "checking") {
+    return (
+      <section className="login-card" data-testid="login-checking">
+        <Wordmark />
+        <p>Checking sign-in…</p>
+      </section>
+    );
+  }
+  if (session.auth === "misconfigured") {
+    return (
+      <section className="login-card" data-testid="login-misconfigured">
+        <Wordmark />
+        <h2>Sign-in is not ready</h2>
+        <p>Sign-in is turned on, but this server is missing its login settings. An operator needs to set them in the host environment. Nothing was stored.</p>
+      </section>
+    );
+  }
+
+  async function submit() {
+    setBusy(true);
+    setError("");
+    const result = await login(username, password);
+    setPassword("");
+    setBusy(false);
+    if (!result.ok) setError(result.error ?? "Those credentials were not accepted.");
+  }
+
+  return (
+    <section className="login-card" data-testid="login-form">
+      <Wordmark />
+      <h2>Sign in</h2>
+      <p>This register is locked until you sign in. Scans and photos are still discarded after they are read.</p>
+      <label>
+        Username
+        <input data-testid="login-user" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} />
+      </label>
+      <label>
+        Password
+        <input data-testid="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void submit(); }} />
+      </label>
+      {error ? <p className="note" data-testid="login-error">{error}</p> : null}
+      <button type="button" className="camera-go" data-testid="login-submit" disabled={busy} onClick={() => void submit()}>{busy ? "Checking" : "Sign in"}</button>
+    </section>
+  );
+}
+
+function AuthGate({ embed, children }: { embed: boolean; children: ReactNode }) {
+  const session = useSession();
+  if (session.auth === "open" || session.auth === "signed-in") return <>{children}</>;
+  return (
+    <div className={embed ? "embed-app" : "login-wrap"}>
+      <LoginScreen />
+    </div>
+  );
 }

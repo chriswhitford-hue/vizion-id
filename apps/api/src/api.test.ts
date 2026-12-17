@@ -3,8 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { buildStandardLicense, buildTd3, getDefaultRules, withBrokenSubfileLength, type StandardLicenseInput } from "@cds/id-verify-core";
 import { afterEach, describe, expect, it } from "vitest";
+import { credentialsMatch, readAuthConfig, readSession, signSession } from "./auth.js";
 import { applyRules, createContext, dispatch, isPrivateHost, readRulesDirectory, safeStaticPath, watchRulesDirectory, writeRulesDirectory, type AppContext } from "./app.js";
 import { startServer } from "./server.js";
+
+const TEST_USER = "vizion-test-user";
+const TEST_PASSWORD = "vizion-test-password";
+const TEST_SECRET = "vizion-test-session-secret";
 
 const AS_OF = "2026-12-17";
 
@@ -280,5 +285,166 @@ describe("HTTP server", () => {
       body: JSON.stringify({ payload: "x".repeat(50_000) }),
     });
     expect(oversized.status).toBe(413);
+  });
+
+  it("serves GET /health and the built UI from the same process", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vizion-static-"));
+    fs.writeFileSync(path.join(dir, "index.html"), "<!doctype html><title>VIZION ID</title>");
+    fs.mkdirSync(path.join(dir, "vision"));
+    fs.writeFileSync(path.join(dir, "vision", "zxing_reader.wasm"), "wasm-bytes");
+    const previous = process.env.STATIC_DIR;
+    process.env.STATIC_DIR = dir;
+    const server = startServer(createContext());
+    servers.push(server);
+    try {
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      const health = await fetch(`http://127.0.0.1:${port}/health`);
+      expect(health.status).toBe(200);
+      expect(await health.json()).toMatchObject({ ok: true, status: "ok", product: "vizion-id" });
+      const embed = await fetch(`http://127.0.0.1:${port}/embed`);
+      expect(embed.status).toBe(200);
+      expect(embed.headers.get("content-type")).toContain("text/html");
+      expect(await embed.text()).toContain("VIZION ID");
+      const wasm = await fetch(`http://127.0.0.1:${port}/vision/zxing_reader.wasm`);
+      expect(wasm.status).toBe(200);
+      expect(wasm.headers.get("content-type")).toContain("application/wasm");
+      const missing = await fetch(`http://127.0.0.1:${port}/vision/missing.wasm`);
+      expect(missing.status).toBe(404);
+      const api = await fetch(`http://127.0.0.1:${port}/api/v1/health`);
+      expect(api.status).toBe(200);
+      expect(await api.json()).toMatchObject({ product: "vizion-id" });
+    } finally {
+      if (previous === undefined) delete process.env.STATIC_DIR;
+      else process.env.STATIC_DIR = previous;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("sign-in", () => {
+  const keys = ["VIZION_ID_AUTH_ENABLED", "VIZION_ID_ADMIN_USER", "VIZION_ID_ADMIN_PASSWORD", "VIZION_ID_SESSION_SECRET"] as const;
+  const previous = new Map<string, string | undefined>();
+  const servers: { close: (callback: () => void) => void }[] = [];
+
+  function useEnv(values: Partial<Record<(typeof keys)[number], string>>): void {
+    for (const key of keys) {
+      if (!previous.has(key)) previous.set(key, process.env[key]);
+      const next = values[key];
+      if (next === undefined) delete process.env[key];
+      else process.env[key] = next;
+    }
+  }
+
+  async function listen(): Promise<number> {
+    const server = startServer(createContext());
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    return typeof address === "object" && address ? address.port : 0;
+  }
+
+  function originHeaders(port: number, extra?: Record<string, string>): Record<string, string> {
+    return { origin: `http://127.0.0.1:${port}`, "content-type": "application/json", ...extra };
+  }
+
+  afterEach(async () => {
+    await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    previous.clear();
+  });
+
+  it("stays open when sign-in is unset", () => {
+    useEnv({});
+    expect(readAuthConfig(process.env).mode).toBe("off");
+  });
+
+  it("fails closed when sign-in is on without settings", async () => {
+    useEnv({ VIZION_ID_AUTH_ENABLED: "1" });
+    expect(readAuthConfig(process.env).mode).toBe("invalid");
+    const port = await listen();
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(health.status).toBe(200);
+    const api = await fetch(`http://127.0.0.1:${port}/api/v1/health`);
+    expect(api.status).toBe(503);
+    const body = await api.json() as { code: string; error: string };
+    expect(body.code).toBe("AUTH_NOT_CONFIGURED");
+    expect(JSON.stringify(body)).not.toMatch(/PASSWORD|SECRET|vizion-test/);
+    const weird = await fetch(`http://127.0.0.1:${port}/api/v1/auth/login`, { method: "POST", headers: originHeaders(port), body: "{}" });
+    expect(weird.status).toBe(503);
+  });
+
+  it("rejects a non-binary enable flag", () => {
+    useEnv({ VIZION_ID_AUTH_ENABLED: "yes", VIZION_ID_ADMIN_USER: TEST_USER, VIZION_ID_ADMIN_PASSWORD: TEST_PASSWORD, VIZION_ID_SESSION_SECRET: TEST_SECRET });
+    expect(readAuthConfig(process.env).mode).toBe("invalid");
+  });
+
+  it("issues an HttpOnly session and keeps /health public", async () => {
+    useEnv({ VIZION_ID_AUTH_ENABLED: "1", VIZION_ID_ADMIN_USER: TEST_USER, VIZION_ID_ADMIN_PASSWORD: TEST_PASSWORD, VIZION_ID_SESSION_SECRET: TEST_SECRET });
+    expect(credentialsMatch("nope", TEST_PASSWORD, TEST_USER, TEST_PASSWORD)).toBe(false);
+    expect(credentialsMatch(TEST_USER, "nope", TEST_USER, TEST_PASSWORD)).toBe(false);
+    expect(credentialsMatch(TEST_USER, TEST_PASSWORD, TEST_USER, TEST_PASSWORD)).toBe(true);
+    const port = await listen();
+    const base = `http://127.0.0.1:${port}`;
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+    const locked = await fetch(`${base}/api/v1/stores`);
+    expect(locked.status).toBe(401);
+    const wrongUser = await fetch(`${base}/api/v1/auth/login`, {
+      method: "POST",
+      headers: originHeaders(port),
+      body: JSON.stringify({ username: "other-person", password: TEST_PASSWORD }),
+    });
+    const wrongPassword = await fetch(`${base}/api/v1/auth/login`, {
+      method: "POST",
+      headers: originHeaders(port),
+      body: JSON.stringify({ username: TEST_USER, password: "not-the-password" }),
+    });
+    expect(wrongUser.status).toBe(401);
+    expect(wrongPassword.status).toBe(401);
+    expect(await wrongUser.json()).toEqual(await wrongPassword.json());
+    const cross = await fetch(`${base}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { ...originHeaders(port), origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASSWORD }),
+    });
+    expect(cross.status).toBe(403);
+    expect(cross.headers.get("set-cookie")).toBeNull();
+    const login = await fetch(`${base}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { ...originHeaders(port), "sec-fetch-site": "same-origin" },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASSWORD }),
+    });
+    expect(login.status).toBe(200);
+    const payload = await login.json() as Record<string, unknown>;
+    expect(payload).toEqual({ ok: true });
+    expect(JSON.stringify(payload)).not.toContain(TEST_PASSWORD);
+    const setCookie = login.headers.getSetCookie().find((line) => line.startsWith("vizion_id_session=")) ?? "";
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/SameSite=Lax/i);
+    expect(setCookie).not.toMatch(/Secure/i);
+    const secureLogin = await fetch(`${base}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { ...originHeaders(port), "x-forwarded-proto": "https" },
+      body: JSON.stringify({ username: TEST_USER, password: TEST_PASSWORD }),
+    });
+    expect(secureLogin.headers.getSetCookie().join(" ")).toMatch(/Secure/i);
+    const cookie = setCookie.split(";")[0] ?? "";
+    const opened = await fetch(`${base}/api/v1/stores`, { headers: { cookie } });
+    expect(opened.status).toBe(200);
+    const me = await fetch(`${base}/api/v1/auth/me`, { headers: { cookie } });
+    expect(await me.json()).toMatchObject({ authenticated: true, required: true, user: TEST_USER });
+    const expired = signSession(TEST_USER, TEST_SECRET, Date.now() - 13 * 60 * 60 * 1000);
+    expect(readSession(expired, TEST_SECRET)).toBeNull();
+    const stale = await fetch(`${base}/api/v1/stores`, { headers: { cookie: `vizion_id_session=${encodeURIComponent(expired)}` } });
+    expect(stale.status).toBe(401);
+    const logout = await fetch(`${base}/api/v1/auth/logout`, { method: "POST", headers: { ...originHeaders(port), cookie } });
+    expect(logout.status).toBe(200);
+    expect(logout.headers.getSetCookie().join(" ")).toMatch(/Max-Age=0/i);
+    const after = await fetch(`${base}/api/v1/stores`, { headers: { cookie } });
+    expect(after.status).toBe(401);
   });
 });

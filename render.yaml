@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vizion-id
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: VIZION_ID_AUTH_ENABLED
+        value: "1"
+      - key: VIZION_ID_ADMIN_USER
+        sync: false
+      - key: VIZION_ID_ADMIN_PASSWORD
+        sync: false
+      - key: VIZION_ID_SESSION_SECRET
+        generateValue: true
