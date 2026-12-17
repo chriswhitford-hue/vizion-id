@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "paths": {
+      "@cds/id-verify-core": ["../../packages/id-verify-core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

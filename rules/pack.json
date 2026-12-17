@@ -1,0 +1,2367 @@
+{
+  "manifest": {
+    "packId": "cds.vizion-id.rules",
+    "version": "2026.12.1",
+    "published": "2026-12-17",
+    "publisher": "CDS Group, Inc.",
+    "description": "Hot-reloadable jurisdiction and counterfeit rules for VIZION ID. Edit these JSON files to add a newly assigned IIN, a changed driver-license number shape, an AAMVA version window, or a barcode fingerprint. The engine does not need a code change to pick them up.",
+    "sources": [
+      "AAMVA Issuer Identification Numbers, public directory (United States, Canada, and the Mexican jurisdictions AAMVA lists).",
+      "U.S. driver-license number shapes summarized by the National Traffic Safety Institute.",
+      "Canadian driver-license number shapes summarized by Microsoft Purview.",
+      "Territory and Mexican state customer-id patterns marked provisional in each row's notes."
+    ],
+    "ageThreshold": 21,
+    "versionWindowSlackYears": 4,
+    "maxDocumentValidityYears": 8,
+    "toggles": {
+      "headerCompliance": true,
+      "subfileIntegrity": true,
+      "iinRegistry": true,
+      "iinJurisdictionMatch": true,
+      "versionDateWindow": true,
+      "dateSanity": true,
+      "requiredElements": true,
+      "documentNumberFormat": true,
+      "countryConsistency": true,
+      "physicalRange": true,
+      "nameSanity": true,
+      "mrzCheckDigits": true,
+      "frontCrossReference": true,
+      "counterfeitSignatures": true
+    }
+  },
+  "jurisdictions": [
+    {
+      "code": "AL",
+      "name": "Alabama",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636033"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AL",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–8 digits",
+        "patterns": [
+          "^\\d{1,8}$"
+        ],
+        "examples": {
+          "valid": [
+            "3847291"
+          ],
+          "invalid": [
+            "A847291",
+            "384729165"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "AK",
+      "name": "Alaska",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636059"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AK",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–7 digits",
+        "patterns": [
+          "^\\d{1,7}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472915"
+          ],
+          "invalid": [
+            "84729156",
+            "A847291"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "AZ",
+      "name": "Arizona",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636026"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AZ",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 8 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{8}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "D84729156"
+          ],
+          "invalid": [
+            "84729156",
+            "DD8472915"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "AR",
+      "name": "Arkansas",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636021"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AR",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "4–9 digits",
+        "patterns": [
+          "^\\d{4,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "847",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "CA",
+      "name": "California",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636014"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "CA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 7 digits",
+        "patterns": [
+          "^[A-Z]\\d{7}$"
+        ],
+        "examples": {
+          "valid": [
+            "D8472913"
+          ],
+          "invalid": [
+            "84729135",
+            "DA847291"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "CO",
+      "name": "Colorado",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636020"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "CO",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9 digits, 1 letter + 3–6 digits, or 2 letters + 2–5 digits",
+        "patterns": [
+          "^(?:\\d{9}|[A-Z]\\d{3,6}|[A-Z]{2}\\d{2,5})$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "84",
+            "ABCD12"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "CT",
+      "name": "Connecticut",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636006"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "CT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9 digits",
+        "patterns": [
+          "^\\d{9}$"
+        ],
+        "examples": {
+          "valid": [
+            "159374826"
+          ],
+          "invalid": [
+            "15937482",
+            "A15937482"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "DE",
+      "name": "Delaware",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636011"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "DE",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–7 digits",
+        "patterns": [
+          "^\\d{1,7}$"
+        ],
+        "examples": {
+          "valid": [
+            "1593748"
+          ],
+          "invalid": [
+            "15937482",
+            "A159374"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "FL",
+      "name": "Florida",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636010"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "FL",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 12 digits",
+        "patterns": [
+          "^[A-Z]\\d{12}$"
+        ],
+        "examples": {
+          "valid": [
+            "D847291635184"
+          ],
+          "invalid": [
+            "847291635184",
+            "D847291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "GA",
+      "name": "Georgia",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636055"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "GA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7–9 digits",
+        "patterns": [
+          "^\\d{7,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "629184735"
+          ],
+          "invalid": [
+            "629184",
+            "A62918473"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "HI",
+      "name": "Hawaii",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636047"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "HI",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 8 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{8}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "H84729163"
+          ],
+          "invalid": [
+            "84729163",
+            "HH8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "ID",
+      "name": "Idaho",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636050"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "ID",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "2 letters + 6 digits + 1 letter, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]{2}\\d{6}[A-Z]|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "AB847291C"
+          ],
+          "invalid": [
+            "A84729163",
+            "AB8472913"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "IL",
+      "name": "Illinois",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636035"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "IL",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 11 or 12 digits",
+        "patterns": [
+          "^[A-Z]\\d{11,12}$"
+        ],
+        "examples": {
+          "valid": [
+            "D84729163518"
+          ],
+          "invalid": [
+            "847291635184",
+            "D847291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "IN",
+      "name": "Indiana",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636037"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "IN",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 9 digits, or 9–10 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{9}|\\d{9,10})$"
+        ],
+        "examples": {
+          "valid": [
+            "D847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "DD84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "IA",
+      "name": "Iowa",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636018"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "IA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9 digits, or 3 digits + 2 letters + 4 digits",
+        "patterns": [
+          "^(?:\\d{9}|\\d{3}[A-Z]{2}\\d{4})$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "ABC291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "KS",
+      "name": "Kansas",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636022"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "KS",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "letter-digit-letter-digit-letter, 1 letter + 8 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d[A-Z]\\d[A-Z]|[A-Z]\\d{8}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "K84729163"
+          ],
+          "invalid": [
+            "K84",
+            "KK8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "KY",
+      "name": "Kentucky",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636046"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "KY",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 8–9 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{8,9}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "K847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "KK84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "LA",
+      "name": "Louisiana",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636007"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "LA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–9 digits",
+        "patterns": [
+          "^\\d{1,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "482917635"
+          ],
+          "invalid": [
+            "A48291763",
+            "4829176351"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "ME",
+      "name": "Maine",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636041"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "ME",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 digits, 7 digits + 1 letter, or 8 digits",
+        "patterns": [
+          "^(?:\\d{7}|\\d{7}[A-Z]|\\d{8})$"
+        ],
+        "examples": {
+          "valid": [
+            "4829176"
+          ],
+          "invalid": [
+            "482917",
+            "A4829176"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MD",
+      "name": "Maryland",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636003"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MD",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 12 digits",
+        "patterns": [
+          "^[A-Z]\\d{12}$"
+        ],
+        "examples": {
+          "valid": [
+            "M847291635184"
+          ],
+          "invalid": [
+            "847291635184",
+            "M847291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MA",
+      "name": "Massachusetts",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636002"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 8 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{8}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "S84729163"
+          ],
+          "invalid": [
+            "84729163",
+            "SS8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MI",
+      "name": "Michigan",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636032"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MI",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 10 digits, or 1 letter + 12 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{10}|[A-Z]\\d{12})$"
+        ],
+        "examples": {
+          "valid": [
+            "M847291635184"
+          ],
+          "invalid": [
+            "847291635184",
+            "M847291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MN",
+      "name": "Minnesota",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636038"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MN",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 12 digits",
+        "patterns": [
+          "^[A-Z]\\d{12}$"
+        ],
+        "examples": {
+          "valid": [
+            "M159374826481"
+          ],
+          "invalid": [
+            "159374826481",
+            "M159374826"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MS",
+      "name": "Mississippi",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636051"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MS",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9 digits",
+        "patterns": [
+          "^\\d{9}$"
+        ],
+        "examples": {
+          "valid": [
+            "159374826"
+          ],
+          "invalid": [
+            "15937482",
+            "A15937482"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MO",
+      "name": "Missouri",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636030"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MO",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "Several issued forms, including 9 digits and 3 digits + letter + 6 digits",
+        "patterns": [
+          "^(?:\\d{3}[A-Z]\\d{6}|[A-Z]\\d{5,9}|[A-Z]\\d{6}R|\\d{8}[A-Z]{2}|\\d{9}[A-Z]|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "847A291635"
+          ],
+          "invalid": [
+            "AB",
+            "84A291"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "MT",
+      "name": "Montana",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636008"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "3 letters + 10 digits, 1 letter + 8 digits, 9 digits, or 13–14 digits",
+        "patterns": [
+          "^(?:[A-Z]{3}\\d{10}|[A-Z]\\d{8}|\\d{9}|\\d{13,14})$"
+        ],
+        "examples": {
+          "valid": [
+            "629481735"
+          ],
+          "invalid": [
+            "629481",
+            "MT62948173"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NE",
+      "name": "Nebraska",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636054"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NE",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 6–8 digits",
+        "patterns": [
+          "^[A-Z]\\d{6,8}$"
+        ],
+        "examples": {
+          "valid": [
+            "N84729163"
+          ],
+          "invalid": [
+            "847291635",
+            "NE8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NV",
+      "name": "Nevada",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636049"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NV",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9–10 digits, 12 digits, or X + 8 digits",
+        "patterns": [
+          "^(?:\\d{9,10}|\\d{12}|X\\d{8})$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NH",
+      "name": "New Hampshire",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636039"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NH",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "2 digits + 3 letters + 5 digits",
+        "patterns": [
+          "^\\d{2}[A-Z]{3}\\d{5}$"
+        ],
+        "examples": {
+          "valid": [
+            "12NCR48291"
+          ],
+          "invalid": [
+            "123456789",
+            "NH84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NJ",
+      "name": "New Jersey",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636036"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NJ",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 14 digits",
+        "patterns": [
+          "^[A-Z]\\d{14}$"
+        ],
+        "examples": {
+          "valid": [
+            "N84729163518472"
+          ],
+          "invalid": [
+            "84729163518472",
+            "N847291635184"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NM",
+      "name": "New Mexico",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636009"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NM",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "8–9 digits",
+        "patterns": [
+          "^\\d{8,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "8472916",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NY",
+      "name": "New York",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636001"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NY",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "Several issued forms, including 8–9 digits and 1 letter + 7 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{7}|[A-Z]\\d{18}|\\d{8,9}|\\d{16}|[A-Z]{8})$"
+        ],
+        "examples": {
+          "valid": [
+            "159482736"
+          ],
+          "invalid": [
+            "15948",
+            "12NY48273"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "NC",
+      "name": "North Carolina",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636004"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NC",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–12 digits",
+        "patterns": [
+          "^\\d{1,12}$"
+        ],
+        "examples": {
+          "valid": [
+            "3847291056"
+          ],
+          "invalid": [
+            "A384729105",
+            "3847291056123"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "ND",
+      "name": "North Dakota",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636034"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "ND",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "3 letters + 6 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]{3}\\d{6}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "482917635"
+          ],
+          "invalid": [
+            "48291763",
+            "N482917635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "OH",
+      "name": "Ohio",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636023"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "OH",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 4–8 digits, 2 letters + 3–7 digits, or 8 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{4,8}|[A-Z]{2}\\d{3,7}|\\d{8})$"
+        ],
+        "examples": {
+          "valid": [
+            "OH847291"
+          ],
+          "invalid": [
+            "847",
+            "OHIO8472"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "OK",
+      "name": "Oklahoma",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636058"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "OK",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 9 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{9}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "K847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "OK84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "OR",
+      "name": "Oregon",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636029"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "OR",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–9 digits",
+        "patterns": [
+          "^\\d{1,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916"
+          ],
+          "invalid": [
+            "A8472916",
+            "8472916351"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "PA",
+      "name": "Pennsylvania",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636025"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "PA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "8 digits",
+        "patterns": [
+          "^\\d{8}$"
+        ],
+        "examples": {
+          "valid": [
+            "84729163"
+          ],
+          "invalid": [
+            "8472916",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "RI",
+      "name": "Rhode Island",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636052"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "RI",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 digits, or 1 letter + 6 digits",
+        "patterns": [
+          "^(?:\\d{7}|[A-Z]\\d{6})$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916"
+          ],
+          "invalid": [
+            "847291",
+            "RI847291"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "SC",
+      "name": "South Carolina",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636005"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "SC",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–11 digits",
+        "patterns": [
+          "^\\d{5,11}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "8472",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "SD",
+      "name": "South Dakota",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636042"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "SD",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "6–10 digits, or 12 digits",
+        "patterns": [
+          "^(?:\\d{6,10}|\\d{12})$"
+        ],
+        "examples": {
+          "valid": [
+            "84729163"
+          ],
+          "invalid": [
+            "84729",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "TN",
+      "name": "Tennessee",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636053"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "TN",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7–9 digits",
+        "patterns": [
+          "^\\d{7,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "847291",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "TX",
+      "name": "Texas",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636015"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "TX",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7–8 digits",
+        "patterns": [
+          "^\\d{7,8}$"
+        ],
+        "examples": {
+          "valid": [
+            "84729163"
+          ],
+          "invalid": [
+            "847291",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "UT",
+      "name": "Utah",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636040"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "UT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "4–10 digits",
+        "patterns": [
+          "^\\d{4,10}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "847",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "VT",
+      "name": "Vermont",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636024"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "VT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "8 digits, or 7 digits + A",
+        "patterns": [
+          "^(?:\\d{8}|\\d{7}A)$"
+        ],
+        "examples": {
+          "valid": [
+            "84729163"
+          ],
+          "invalid": [
+            "8472916",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "VA",
+      "name": "Virginia",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636000"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "VA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 8–11 digits, or 9 digits",
+        "patterns": [
+          "^(?:[A-Z]\\d{8,11}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "V847291635"
+          ],
+          "invalid": [
+            "84729163",
+            "VA8472916"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "WA",
+      "name": "Washington",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636045"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "WA",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "12 characters beginning with 1–7 letters",
+        "patterns": [
+          "^(?=.{12}$)[A-Z]{1,7}[A-Z0-9]+$"
+        ],
+        "examples": {
+          "valid": [
+            "WDL8472916AB"
+          ],
+          "invalid": [
+            "847291635184",
+            "WDL847"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "WV",
+      "name": "West Virginia",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636061"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "WV",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 digits, or 1–2 letters + 5–6 digits",
+        "patterns": [
+          "^(?:\\d{7}|[A-Z]{1,2}\\d{5,6})$"
+        ],
+        "examples": {
+          "valid": [
+            "4829176"
+          ],
+          "invalid": [
+            "482917",
+            "WVA48291"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "WI",
+      "name": "Wisconsin",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636031"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "WI",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 13 digits",
+        "patterns": [
+          "^[A-Z]\\d{13}$"
+        ],
+        "examples": {
+          "valid": [
+            "W8472916351847"
+          ],
+          "invalid": [
+            "84729163518472",
+            "W847291635184"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "WY",
+      "name": "Wyoming",
+      "country": "USA",
+      "kind": "us-state",
+      "iins": [
+        "636060"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "WY",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "9–10 digits",
+        "patterns": [
+          "^\\d{9,10}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916354"
+          ],
+          "invalid": [
+            "84729163",
+            "A847291635"
+          ]
+        }
+      },
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+    },
+    {
+      "code": "DC",
+      "name": "District of Columbia",
+      "country": "USA",
+      "kind": "us-dc",
+      "iins": [
+        "636043"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "DC",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 digits or 9 digits",
+        "patterns": [
+          "^(?:\\d{7}|\\d{9})$"
+        ],
+        "examples": {
+          "valid": [
+            "4829157"
+          ],
+          "invalid": [
+            "48291576",
+            "A4829157"
+          ]
+        }
+      },
+      "notes": "NTSI format, spaces and hyphens removed."
+    },
+    {
+      "code": "AS",
+      "name": "American Samoa",
+      "country": "USA",
+      "kind": "us-territory",
+      "iins": [
+        "604427"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AS",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "4–8 digits (provisional until the territory publishes a tighter pattern)",
+        "patterns": [
+          "^\\d{4,8}$"
+        ],
+        "examples": {
+          "valid": [
+            "48291763"
+          ],
+          "invalid": [
+            "482",
+            "A4829176"
+          ]
+        }
+      },
+      "notes": "Provisional numeric pattern. Replace it in this rules pack when American Samoa publishes a stricter customer-id format."
+    },
+    {
+      "code": "GU",
+      "name": "Guam",
+      "country": "USA",
+      "kind": "us-territory",
+      "iins": [
+        "636019"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "GU",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "6–10 digits (provisional until the territory publishes a tighter pattern)",
+        "patterns": [
+          "^\\d{6,10}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "84729",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Provisional numeric pattern for CDS to tighten."
+    },
+    {
+      "code": "MP",
+      "name": "Northern Mariana Islands",
+      "country": "USA",
+      "kind": "us-territory",
+      "iins": [
+        "604430"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MP",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–9 digits (provisional until the territory publishes a tighter pattern)",
+        "patterns": [
+          "^\\d{5,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "8472",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "AAMVA spells the territory incorrectly on the public IIN page. The code MP is the postal abbreviation."
+    },
+    {
+      "code": "PR",
+      "name": "Puerto Rico",
+      "country": "USA",
+      "kind": "us-territory",
+      "iins": [
+        "604431"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "PR",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–9 digits (provisional until the territory publishes a tighter pattern)",
+        "patterns": [
+          "^\\d{5,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916"
+          ],
+          "invalid": [
+            "847",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": "Provisional numeric pattern for CDS to tighten."
+    },
+    {
+      "code": "VI",
+      "name": "U.S. Virgin Islands",
+      "country": "USA",
+      "kind": "us-territory",
+      "iins": [
+        "636062"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "VI",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "6–10 digits (provisional until the territory publishes a tighter pattern)",
+        "patterns": [
+          "^\\d{6,10}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "84729",
+            "A84729163"
+          ]
+        }
+      },
+      "notes": "Provisional numeric pattern for CDS to tighten."
+    },
+    {
+      "code": "US-DIP",
+      "name": "U.S. Department of State (Diplomatic)",
+      "country": "USA",
+      "kind": "us-diplomatic",
+      "iins": [
+        "636027"
+      ],
+      "aliases": [
+        "DIP",
+        "DOS"
+      ],
+      "aamvaAbbr": "US-DIP",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "6–12 letters or digits (diplomatic cards; provisional)",
+        "patterns": [
+          "^[A-Z0-9]{6,12}$"
+        ],
+        "examples": {
+          "valid": [
+            "D847291635"
+          ],
+          "invalid": [
+            "847",
+            "D847-291"
+          ]
+        }
+      },
+      "notes": "AAMVA assigns IIN 636027 with no postal abbreviation. Pattern is provisional."
+    },
+    {
+      "code": "AB",
+      "name": "Alberta",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "604432"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "AB",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–9 digits (hyphenated 6-3 form is accepted after hyphen removal)",
+        "patterns": [
+          "^\\d{5,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291635"
+          ],
+          "invalid": [
+            "8472",
+            "AB8472916"
+          ]
+        }
+      },
+      "notes": "Microsoft Purview Canada driver's licence patterns, hyphen removed before the match."
+    },
+    {
+      "code": "BC",
+      "name": "British Columbia",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636028"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "BC",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 digits",
+        "patterns": [
+          "^\\d{7}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916"
+          ],
+          "invalid": [
+            "847291",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "MB",
+      "name": "Manitoba",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636048"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "MB",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "7 letters + 3 digits + 2 letters (hyphens optional on the card)",
+        "patterns": [
+          "^[A-Z]{7}\\d{3}[A-Z]{2}$"
+        ],
+        "examples": {
+          "valid": [
+            "ABCDEFG847HI"
+          ],
+          "invalid": [
+            "84729163",
+            "ABCDEFG847H"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "NB",
+      "name": "New Brunswick",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636017"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NB",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–7 digits",
+        "patterns": [
+          "^\\d{5,7}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472916"
+          ],
+          "invalid": [
+            "8472",
+            "A847291"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "NL",
+      "name": "Newfoundland and Labrador",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636016"
+      ],
+      "aliases": [
+        "NF"
+      ],
+      "aamvaAbbr": "NF",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 9 digits",
+        "patterns": [
+          "^[A-Z]\\d{9}$"
+        ],
+        "examples": {
+          "valid": [
+            "A847291635"
+          ],
+          "invalid": [
+            "847291635",
+            "AB84729163"
+          ]
+        }
+      },
+      "notes": "AAMVA's public table still shows abbreviation NF. DAJ of NF or NL is accepted."
+    },
+    {
+      "code": "NS",
+      "name": "Nova Scotia",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636013"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NS",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5 letters, a digit 0–3, a digit, a digit 0 or 1, then 6 digits",
+        "patterns": [
+          "^[A-Z]{5}[0-3]\\d[01]\\d{6}$"
+        ],
+        "examples": {
+          "valid": [
+            "ABCDE201847291"
+          ],
+          "invalid": [
+            "847291635",
+            "ABCDE901847291"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "ON",
+      "name": "Ontario",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636012"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "ON",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 15-character Ontario licence shape (hyphen optional)",
+        "patterns": [
+          "^[A-Z]\\d{10}[0156]\\d[0123]\\d$"
+        ],
+        "examples": {
+          "valid": [
+            "A84721593840126"
+          ],
+          "invalid": [
+            "84721593840126",
+            "A84721593849999"
+          ]
+        }
+      },
+      "notes": "Shape follows the Microsoft Purview Ontario pattern: letter, 10 digits, a digit in 0/1/5/6, a digit, a digit in 0–3, and a final digit."
+    },
+    {
+      "code": "PE",
+      "name": "Prince Edward Island",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "604426"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "PE",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–6 digits",
+        "patterns": [
+          "^\\d{5,6}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291"
+          ],
+          "invalid": [
+            "8472",
+            "A847291"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "QC",
+      "name": "Quebec",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "604428"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "QC",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1 letter + 12 digits",
+        "patterns": [
+          "^[A-Z]\\d{12}$"
+        ],
+        "examples": {
+          "valid": [
+            "A847291635184"
+          ],
+          "invalid": [
+            "847291635184",
+            "A84729163518"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "SK",
+      "name": "Saskatchewan",
+      "country": "CAN",
+      "kind": "ca-province",
+      "iins": [
+        "636044"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "SK",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "8 digits",
+        "patterns": [
+          "^\\d{8}$"
+        ],
+        "examples": {
+          "valid": [
+            "84729163"
+          ],
+          "invalid": [
+            "8472916",
+            "A8472916"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "YT",
+      "name": "Yukon",
+      "country": "CAN",
+      "kind": "ca-territory",
+      "iins": [
+        "604429"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "YT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "1–6 digits",
+        "patterns": [
+          "^\\d{1,6}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291"
+          ],
+          "invalid": [
+            "8472916",
+            "A84729"
+          ]
+        }
+      },
+      "notes": "Publicly described as 1–6 digits. Tighten in this pack if Yukon publishes a fixed length."
+    },
+    {
+      "code": "NT",
+      "name": "Northwest Territories",
+      "country": "CAN",
+      "kind": "ca-territory",
+      "iins": [
+        "604434"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "6 digits",
+        "patterns": [
+          "^\\d{6}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291"
+          ],
+          "invalid": [
+            "84729",
+            "A847291"
+          ]
+        }
+      },
+      "notes": ""
+    },
+    {
+      "code": "NU",
+      "name": "Nunavut",
+      "country": "CAN",
+      "kind": "ca-territory",
+      "iins": [
+        "604433"
+      ],
+      "aliases": [],
+      "aamvaAbbr": "NU",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–6 digits (published sources are sparse)",
+        "patterns": [
+          "^\\d{5,6}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291"
+          ],
+          "invalid": [
+            "8472",
+            "A84729"
+          ]
+        }
+      },
+      "notes": "Provisional. Replace when Nunavut's current customer-id format is confirmed."
+    },
+    {
+      "code": "CU",
+      "name": "Coahuila",
+      "country": "MEX",
+      "kind": "mx-state",
+      "iins": [
+        "636056"
+      ],
+      "aliases": [
+        "COA"
+      ],
+      "aamvaAbbr": "CU",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–12 letters or digits (provisional state licence shape)",
+        "patterns": [
+          "^[A-Z0-9]{5,12}$"
+        ],
+        "examples": {
+          "valid": [
+            "A847291635"
+          ],
+          "invalid": [
+            "847",
+            "A847-291"
+          ]
+        }
+      },
+      "notes": "AAMVA lists IIN 636056 for Coahuila. The customer-id pattern is provisional so a bad barcode still has to clear length and charset checks. Replace it with the state pattern when CDS confirms one. Federal INE cards are covered by MX-INE, not this row."
+    },
+    {
+      "code": "HL",
+      "name": "Hidalgo",
+      "country": "MEX",
+      "kind": "mx-state",
+      "iins": [
+        "636057"
+      ],
+      "aliases": [
+        "HID"
+      ],
+      "aamvaAbbr": "HL",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–12 letters or digits (provisional state licence shape)",
+        "patterns": [
+          "^[A-Z0-9]{5,12}$"
+        ],
+        "examples": {
+          "valid": [
+            "H847291635"
+          ],
+          "invalid": [
+            "847",
+            "HID-1"
+          ]
+        }
+      },
+      "notes": "AAMVA lists IIN 636057 for Hidalgo. Pattern is provisional."
+    },
+    {
+      "code": "MX-INE",
+      "name": "Mexico INE / IFE",
+      "country": "MEX",
+      "kind": "national-id",
+      "iins": [],
+      "aliases": [
+        "INE",
+        "IFE"
+      ],
+      "aamvaAbbr": "MX-INE",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "CIC (9 digits), OCR (13 digits), or an 18-character CURP",
+        "patterns": [
+          "^(?:\\d{9}|\\d{13}|[A-Z]{4}\\d{6}[HM][A-Z]{5}[A-Z0-9]\\d)$"
+        ],
+        "examples": {
+          "valid": [
+            "847291035",
+            "GARP900115HDFRRL09"
+          ],
+          "invalid": [
+            "84729103",
+            "NOT-A-CURP"
+          ]
+        }
+      },
+      "notes": "Federal voter credential. Parsed from the barcode text record. There is no AAMVA IIN."
+    },
+    {
+      "code": "MX-MAT",
+      "name": "Matrícula Consular",
+      "country": "MEX",
+      "kind": "national-id",
+      "iins": [],
+      "aliases": [
+        "MATRICULA"
+      ],
+      "aamvaAbbr": "MX-MAT",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "5–9 character MRZ document number",
+        "patterns": [
+          "^[A-Z0-9<]{5,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "847291035"
+          ],
+          "invalid": [
+            "847",
+            "!!!!"
+          ]
+        }
+      },
+      "notes": "Consular ID cards that carry an ICAO TD1 MRZ. Check digits are enforced by the MRZ engine in addition to this shape."
+    },
+    {
+      "code": "US-MIL",
+      "name": "U.S. Military CAC / USID",
+      "country": "USA",
+      "kind": "military",
+      "iins": [],
+      "aliases": [
+        "CAC",
+        "USID",
+        "DOD"
+      ],
+      "aamvaAbbr": "US-MIL",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": false,
+      "documentNumber": {
+        "description": "10-digit EDIPI / DoD ID number",
+        "patterns": [
+          "^\\d{10}$"
+        ],
+        "examples": {
+          "valid": [
+            "8472910355"
+          ],
+          "invalid": [
+            "847291035",
+            "A847291035"
+          ]
+        }
+      },
+      "notes": "Barcode text is format-checked for age verification. Front-image capture is disabled. 18 U.S.C. § 701."
+    },
+    {
+      "code": "ICAO",
+      "name": "ICAO 9303 passport / ID card MRZ",
+      "country": "ICAO",
+      "kind": "passport",
+      "iins": [],
+      "aliases": [
+        "TD1",
+        "TD2",
+        "TD3",
+        "PASSPORT"
+      ],
+      "aamvaAbbr": "ICAO",
+      "maxValidityYears": 8,
+      "frontPhotoAllowed": true,
+      "documentNumber": {
+        "description": "Up to 9 character MRZ document number",
+        "patterns": [
+          "^[A-Z0-9<]{1,9}$"
+        ],
+        "examples": {
+          "valid": [
+            "L898902C3",
+            "847291035"
+          ],
+          "invalid": [
+            "",
+            "HAS A SPACE"
+          ]
+        }
+      },
+      "notes": "TD1, TD2, and TD3. Check digits, ISO 3166-1 alpha-3 country codes, age, and expiration are enforced in the MRZ engine. This row is the coverage entry for passports and passport cards."
+    }
+  ],
+  "versionWindows": [
+    {
+      "version": 1,
+      "minIssueYear": 2000,
+      "maxIssueYear": 2005
+    },
+    {
+      "version": 2,
+      "minIssueYear": 2003,
+      "maxIssueYear": 2008
+    },
+    {
+      "version": 3,
+      "minIssueYear": 2005,
+      "maxIssueYear": 2010
+    },
+    {
+      "version": 4,
+      "minIssueYear": 2009,
+      "maxIssueYear": 2012
+    },
+    {
+      "version": 5,
+      "minIssueYear": 2010,
+      "maxIssueYear": 2013
+    },
+    {
+      "version": 6,
+      "minIssueYear": 2011,
+      "maxIssueYear": 2014
+    },
+    {
+      "version": 7,
+      "minIssueYear": 2012,
+      "maxIssueYear": 2016
+    },
+    {
+      "version": 8,
+      "minIssueYear": 2013,
+      "maxIssueYear": 2018
+    },
+    {
+      "version": 9,
+      "minIssueYear": 2016,
+      "maxIssueYear": 2022
+    },
+    {
+      "version": 10,
+      "minIssueYear": 2018,
+      "maxIssueYear": 2032
+    }
+  ],
+  "signatures": [
+    {
+      "id": "placeholder-document-number",
+      "title": "Document number matches a generator placeholder",
+      "detail": "The document number is a common placeholder (a short run of zeros or ones, or 1234567 and its near neighbors). Compare the number printed on the card with the barcode and ask for another ID if they differ.",
+      "severity": "fail",
+      "target": "documentNumber",
+      "pattern": "^(?:0{4,}|1{6,}|9{6,}|1234567|12345678|123456789|1234567890)$"
+    },
+    {
+      "id": "repeated-digit-document-number",
+      "title": "Document number is a repeated digit",
+      "detail": "The document number is the same digit repeated. That pattern shows up in generated barcodes. Compare it to the number on the front of the card.",
+      "severity": "fail",
+      "target": "documentNumber",
+      "pattern": "^(.)\\1{6,}$"
+    },
+    {
+      "id": "sample-word-document-number",
+      "title": "Document number contains sample or specimen text",
+      "detail": "The document number contains SAMPLE, FAKEID, TESTID, or SPECIMEN. Treat the card as a training piece or a generated barcode and do not accept it for a sale.",
+      "severity": "fail",
+      "target": "documentNumber",
+      "pattern": "(?:SAMPLE|FAKEID|TESTID|SPECIMEN)"
+    },
+    {
+      "id": "null-document-number",
+      "title": "Document number is a null placeholder",
+      "detail": "The document number is N/A, NONE, NULL, or UNKNOWN. A issued card should carry a real customer id.",
+      "severity": "fail",
+      "target": "documentNumber",
+      "pattern": "^(?:N/?A|NONE|NULL|UNKNOWN|X{3,})$"
+    },
+    {
+      "id": "zero-discriminator",
+      "title": "Document discriminator is all zeros",
+      "detail": "The AAMVA document discriminator (DCF) is a run of zeros. Generated barcodes often leave this field blank or zeroed. Compare the card stock and the front print.",
+      "severity": "fail",
+      "target": "element.DCF",
+      "pattern": "^0{6,}$"
+    },
+    {
+      "id": "embedded-record-separator",
+      "title": "A record separator is sitting inside a data field",
+      "detail": "A record-separator byte was found inside a field value. Genuine subfiles put that byte between records, not inside a name or id. This can be a damaged scan or a malformed barcode — rescan, and review the card if it repeats.",
+      "severity": "fail",
+      "target": "flags.embeddedRecordSeparator",
+      "pattern": "^yes$"
+    },
+    {
+      "id": "excessive-padding",
+      "title": "A field is padded with a long run of spaces",
+      "detail": "A field arrived with a long run of padding spaces. Some barcode generators pad unused fields this way. Rescan once, then compare the front of the card if the padding is still there.",
+      "severity": "warn",
+      "target": "flags.excessivePadding",
+      "pattern": "^yes$"
+    }
+  ]
+}

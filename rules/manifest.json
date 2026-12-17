@@ -1,0 +1,32 @@
+{
+  "packId": "cds.vizion-id.rules",
+  "version": "2026.12.1",
+  "published": "2026-12-17",
+  "publisher": "CDS Group, Inc.",
+  "description": "Hot-reloadable jurisdiction and counterfeit rules for VIZION ID. Edit these JSON files to add a newly assigned IIN, a changed driver-license number shape, an AAMVA version window, or a barcode fingerprint. The engine does not need a code change to pick them up.",
+  "sources": [
+    "AAMVA Issuer Identification Numbers, public directory (United States, Canada, and the Mexican jurisdictions AAMVA lists).",
+    "U.S. driver-license number shapes summarized by the National Traffic Safety Institute.",
+    "Canadian driver-license number shapes summarized by Microsoft Purview.",
+    "Territory and Mexican state customer-id patterns marked provisional in each row's notes."
+  ],
+  "ageThreshold": 21,
+  "versionWindowSlackYears": 4,
+  "maxDocumentValidityYears": 8,
+  "toggles": {
+    "headerCompliance": true,
+    "subfileIntegrity": true,
+    "iinRegistry": true,
+    "iinJurisdictionMatch": true,
+    "versionDateWindow": true,
+    "dateSanity": true,
+    "requiredElements": true,
+    "documentNumberFormat": true,
+    "countryConsistency": true,
+    "physicalRange": true,
+    "nameSanity": true,
+    "mrzCheckDigits": true,
+    "frontCrossReference": true,
+    "counterfeitSignatures": true
+  }
+}

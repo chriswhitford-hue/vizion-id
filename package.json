@@ -1,0 +1,28 @@
+{
+  "name": "vizion-id",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline ID verification module for POS VIZION. CDS Group, Inc.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "npm run test -w @cds/id-verify-core && npm run test -w @cds/id-verify-api && npm run test -w @cds/id-verify-web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "start": "npm run build && npm run start -w @cds/id-verify-api"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.6",
+    "@types/node": "^22.10.2"
+  }
+}

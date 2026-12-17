@@ -1,0 +1,58 @@
+[
+  {
+    "id": "placeholder-document-number",
+    "title": "Document number matches a generator placeholder",
+    "detail": "The document number is a common placeholder (a short run of zeros or ones, or 1234567 and its near neighbors). Compare the number printed on the card with the barcode and ask for another ID if they differ.",
+    "severity": "fail",
+    "target": "documentNumber",
+    "pattern": "^(?:0{4,}|1{6,}|9{6,}|1234567|12345678|123456789|1234567890)$"
+  },
+  {
+    "id": "repeated-digit-document-number",
+    "title": "Document number is a repeated digit",
+    "detail": "The document number is the same digit repeated. That pattern shows up in generated barcodes. Compare it to the number on the front of the card.",
+    "severity": "fail",
+    "target": "documentNumber",
+    "pattern": "^(.)\\1{6,}$"
+  },
+  {
+    "id": "sample-word-document-number",
+    "title": "Document number contains sample or specimen text",
+    "detail": "The document number contains SAMPLE, FAKEID, TESTID, or SPECIMEN. Treat the card as a training piece or a generated barcode and do not accept it for a sale.",
+    "severity": "fail",
+    "target": "documentNumber",
+    "pattern": "(?:SAMPLE|FAKEID|TESTID|SPECIMEN)"
+  },
+  {
+    "id": "null-document-number",
+    "title": "Document number is a null placeholder",
+    "detail": "The document number is N/A, NONE, NULL, or UNKNOWN. A issued card should carry a real customer id.",
+    "severity": "fail",
+    "target": "documentNumber",
+    "pattern": "^(?:N/?A|NONE|NULL|UNKNOWN|X{3,})$"
+  },
+  {
+    "id": "zero-discriminator",
+    "title": "Document discriminator is all zeros",
+    "detail": "The AAMVA document discriminator (DCF) is a run of zeros. Generated barcodes often leave this field blank or zeroed. Compare the card stock and the front print.",
+    "severity": "fail",
+    "target": "element.DCF",
+    "pattern": "^0{6,}$"
+  },
+  {
+    "id": "embedded-record-separator",
+    "title": "A record separator is sitting inside a data field",
+    "detail": "A record-separator byte was found inside a field value. Genuine subfiles put that byte between records, not inside a name or id. This can be a damaged scan or a malformed barcode — rescan, and review the card if it repeats.",
+    "severity": "fail",
+    "target": "flags.embeddedRecordSeparator",
+    "pattern": "^yes$"
+  },
+  {
+    "id": "excessive-padding",
+    "title": "A field is padded with a long run of spaces",
+    "detail": "A field arrived with a long run of padding spaces. Some barcode generators pad unused fields this way. Rescan once, then compare the front of the card if the padding is still there.",
+    "severity": "warn",
+    "target": "flags.excessivePadding",
+    "pattern": "^yes$"
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "version": 1,
+    "minIssueYear": 2000,
+    "maxIssueYear": 2005
+  },
+  {
+    "version": 2,
+    "minIssueYear": 2003,
+    "maxIssueYear": 2008
+  },
+  {
+    "version": 3,
+    "minIssueYear": 2005,
+    "maxIssueYear": 2010
+  },
+  {
+    "version": 4,
+    "minIssueYear": 2009,
+    "maxIssueYear": 2012
+  },
+  {
+    "version": 5,
+    "minIssueYear": 2010,
+    "maxIssueYear": 2013
+  },
+  {
+    "version": 6,
+    "minIssueYear": 2011,
+    "maxIssueYear": 2014
+  },
+  {
+    "version": 7,
+    "minIssueYear": 2012,
+    "maxIssueYear": 2016
+  },
+  {
+    "version": 8,
+    "minIssueYear": 2013,
+    "maxIssueYear": 2018
+  },
+  {
+    "version": 9,
+    "minIssueYear": 2016,
+    "maxIssueYear": 2022
+  },
+  {
+    "version": 10,
+    "minIssueYear": 2018,
+    "maxIssueYear": 2032
+  }
+]

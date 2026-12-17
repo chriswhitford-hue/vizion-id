@@ -1,0 +1,545 @@
+import { parseAamva } from "./aamva/parse.js";
+import { ageBracket, ageOn, todayIso, yearsBetween } from "./dates.js";
+import { isInePayload, isMilitaryPayload, parseIne, parseMilitary } from "./docs/special.js";
+import { frontHasData, mergeFront } from "./front/parseText.js";
+import { matchFrontToBack } from "./front/match.js";
+import { countryStatus } from "./iso3166.js";
+import { parseMrz, splitMrz } from "./mrz/mrz.js";
+import { getDefaultRules } from "./rules/defaults.js";
+import {
+  findJurisdictionByCode,
+  findJurisdictionByIin,
+  sameJurisdiction,
+  toggleEnabled,
+  type JurisdictionRule,
+  type RulesPack,
+} from "./rules/load.js";
+import type { BackIdentity, Check, DocumentHint, EyeEvent, ExpirationStatus, VerifyResult } from "./types.js";
+
+export interface VerifyInput {
+  payload: string;
+  asOf?: string;
+  ageThreshold?: number;
+  front?: import("./types.js").FrontFields;
+  frontText?: string;
+  documentHint?: DocumentHint;
+  rules?: RulesPack;
+  frontImageSupplied?: boolean;
+  timeZone?: string;
+}
+
+interface Parsed {
+  family: "aamva" | "mrz" | "military" | "ine";
+  documentType: string;
+  documentTypeLabel: string;
+  iin: string | null;
+  aamvaVersion: number | null;
+  fields: BackIdentity;
+  elements: Record<string, string>;
+  flags: Record<string, string>;
+  jurisdictionSubfileTypes: string[];
+  compliance: "exact" | "malformed" | "absent" | "not-applicable";
+  offsetsChecked: boolean;
+  structuralIssues: string[];
+  mrzFailures: { id: string; detail: string }[];
+  mrzChecks: number;
+  invalidDates: string[];
+  issuerCode: string | null;
+}
+
+function makeCheck(partial: Omit<Check, "certainty" | "severity" | "kind"> & Partial<Pick<Check, "certainty" | "severity" | "kind">>): Check {
+  const status = partial.status;
+  return {
+    certainty: partial.certainty ?? (status === "warn" ? "ambiguous" : "certain"),
+    severity: partial.severity ?? (status === "fail" ? "critical" : status === "warn" ? "minor" : "info"),
+    kind: partial.kind ?? "structure",
+    ...partial,
+  };
+}
+
+function normalizedNumber(value: string, family: Parsed["family"]): string {
+  const upper = value.toUpperCase().trim();
+  if (!upper) return "";
+  if (family === "mrz") return upper.replace(/<+$/g, "").replace(/</g, "") || upper;
+  return upper.replace(/[\s-]/g, "");
+}
+
+function parseDocument(payload: string, hint: DocumentHint, asOf: string): Parsed | null {
+  // Keep the trailing carriage return. AAMVA subfile lengths include it, and String.trim() would delete it.
+  const text = payload.replace(/^\uFEFF/, "").replace(/^\s+/, "").replace(/\n+$/, "");
+  if (!text) return null;
+  if (hint === "military" || (hint === "auto" && isMilitaryPayload(text))) {
+    const military = parseMilitary(text);
+    if (!military) return null;
+    return {
+      family: "military",
+      documentType: military.documentType,
+      documentTypeLabel: military.documentTypeLabel,
+      iin: null,
+      aamvaVersion: null,
+      fields: military.fields,
+      elements: military.elements,
+      flags: {},
+      jurisdictionSubfileTypes: [],
+      compliance: "not-applicable",
+      offsetsChecked: false,
+      structuralIssues: [],
+      mrzFailures: [],
+      mrzChecks: 0,
+      invalidDates: [],
+      issuerCode: "US-MIL",
+    };
+  }
+  if ((hint === "mexico" || hint === "auto") && isInePayload(text)) {
+    const ine = parseIne(text);
+    if (!ine) return null;
+    return baseSpecial("ine", ine.documentType, ine.documentTypeLabel, ine.fields, ine.elements, "MX-INE");
+  }
+  if (hint === "mrz" || hint === "auto" || (hint === "mexico" && splitMrz(text))) {
+    const mrz = parseMrz(text, asOf);
+    if (mrz && (hint !== "mexico" || mrz.issuingState === "MEX")) {
+      return {
+        family: "mrz",
+        documentType: mrz.documentType,
+        documentTypeLabel: mrz.documentTypeLabel,
+        iin: null,
+        aamvaVersion: null,
+        fields: mrz.fields,
+        elements: {},
+        flags: {},
+        jurisdictionSubfileTypes: [],
+        compliance: "not-applicable",
+        offsetsChecked: false,
+        structuralIssues: [],
+        mrzFailures: mrz.checkFailures,
+        mrzChecks: mrz.checksRun,
+        invalidDates: [
+          mrz.fields.dateOfBirth ? "" : "Date of birth is not a real calendar date.",
+          mrz.fields.expirationDate ? "" : "Expiration date is not a real calendar date.",
+        ].filter(Boolean),
+        issuerCode: mrz.issuingState,
+      };
+    }
+    if (hint === "mrz") return null;
+  }
+  if (hint === "aamva" || hint === "auto" || hint === "mexico") {
+    const aamva = parseAamva(text);
+    if (!aamva) return null;
+    return {
+      family: "aamva",
+      documentType: aamva.subfileTypes.includes("DL") || !aamva.subfileTypes.includes("ID") ? "DL" : "ID",
+      documentTypeLabel: aamva.subfileTypes.includes("ID") && !aamva.subfileTypes.includes("DL") ? "Identification card" : "Driver license",
+      iin: aamva.iin,
+      aamvaVersion: aamva.version,
+      fields: aamva.fields,
+      elements: aamva.elements,
+      flags: aamva.flags,
+      jurisdictionSubfileTypes: Object.keys(aamva.jurisdictionSubfiles),
+      compliance: aamva.compliance,
+      offsetsChecked: aamva.offsetsChecked,
+      structuralIssues: aamva.structuralIssues,
+      mrzFailures: [],
+      mrzChecks: 0,
+      invalidDates: [
+        aamva.elements.DBB && !aamva.fields.dateOfBirth ? "Date of birth is not a real calendar date." : "",
+        aamva.elements.DBA && !aamva.fields.expirationDate ? "Expiration date is not a real calendar date." : "",
+        aamva.elements.DBD && !aamva.fields.issueDate ? "Issue date is not a real calendar date." : "",
+      ].filter(Boolean),
+      issuerCode: aamva.iin,
+    };
+  }
+  return null;
+}
+
+function baseSpecial(
+  family: "ine",
+  documentType: string,
+  documentTypeLabel: string,
+  fields: BackIdentity,
+  elements: Record<string, string>,
+  issuerCode: string,
+): Parsed {
+  return {
+    family,
+    documentType,
+    documentTypeLabel,
+    iin: null,
+    aamvaVersion: null,
+    fields,
+    elements,
+    flags: {},
+    jurisdictionSubfileTypes: [],
+    compliance: "not-applicable",
+    offsetsChecked: false,
+    structuralIssues: [],
+    mrzFailures: [],
+    mrzChecks: 0,
+    invalidDates: [],
+    issuerCode,
+  };
+}
+
+function formatRule(parsed: Parsed, rules: RulesPack): JurisdictionRule | undefined {
+  if (parsed.family === "aamva") return findJurisdictionByIin(rules, parsed.iin);
+  if (parsed.family === "military") return findJurisdictionByCode(rules, "US-MIL");
+  if (parsed.family === "ine") return findJurisdictionByCode(rules, "MX-INE");
+  if (parsed.documentType === "MX_MATRICULA") return findJurisdictionByCode(rules, "MX-MAT");
+  if (parsed.family === "mrz") return findJurisdictionByCode(rules, "ICAO");
+  return undefined;
+}
+
+function signatureValue(target: string, parsed: Parsed): string | null {
+  if (target === "documentNumber") return normalizedNumber(parsed.fields.documentNumber, parsed.family) || null;
+  if (target === "firstName") return parsed.fields.firstName || null;
+  if (target === "lastName") return parsed.fields.lastName || null;
+  if (target === "iin") return parsed.iin;
+  if (target.startsWith("element.")) return parsed.elements[target.slice("element.".length)] ?? null;
+  if (target.startsWith("flags.")) return parsed.flags[target.slice("flags.".length)] ?? "";
+  return null;
+}
+
+function messageFor(verdict: VerifyResult["verdict"], checks: Check[], threshold: number): string {
+  const failed = new Set(checks.filter((item) => item.status === "fail").map((item) => item.id));
+  const frontFail = [...failed].some((id) => id.startsWith("front-"));
+  if (failed.has("age-threshold") && frontFail) {
+    return `UNDER ${threshold} — the barcode date of birth does not meet ${threshold}+, and it does not match the front of the card. Do not use the printed front date. Hold for a manager.`;
+  }
+  if (failed.has("age-threshold")) return `UNDER ${threshold} — do not complete an age-restricted sale.`;
+  if (failed.has("expiration")) return "EXPIRED DOCUMENT — do not accept it for age verification.";
+  if (frontFail) return "FAIL — the front of the card does not match the barcode. Hold the sale for a manager. This is a review flag, not an accusation.";
+  if (checks.some((item) => item.id === "document-recognized" && item.status !== "pass")) return "REVIEW — this scan was not recognized. Rescan the barcode or MRZ.";
+  if (verdict === "FAIL") return "FAIL — the scan is not consistent with a genuine document. Ask for another ID or a manager. This flags the document for review; it does not accuse the customer.";
+  if (verdict === "REVIEW") return "REVIEW — compare the card visually before accepting it.";
+  return `${threshold}+ PASS — engine checks cleared. Match the person to the photo on the card.`;
+}
+
+function emptyResult(rules: RulesPack, threshold: number, asOf: string, checks: Check[], extras?: Partial<VerifyResult>): VerifyResult {
+  const verdict = checks.some((item) => item.status === "fail") ? "FAIL" : checks.some((item) => item.status === "warn") ? "REVIEW" : "PASS";
+  let confidence = 100;
+  for (const item of checks) {
+    if (item.status === "pass") continue;
+    if (item.status === "warn") confidence -= item.certainty === "ambiguous" ? 22 : item.severity === "minor" ? 6 : 10;
+    else confidence -= item.certainty === "ambiguous" ? 22 : 3;
+  }
+  confidence = Math.max(8, Math.min(100, confidence));
+  const age = extras?.age ?? null;
+  const issuer = extras?.jurisdiction?.code ?? "unknown";
+  const eyeEvent: EyeEvent = {
+    spec: "vizion-eye.v1",
+    type: verdict === "PASS" ? "id.scan.completed" : verdict === "REVIEW" ? "id.scan.review" : "id.scan.fail",
+    emittedAt: new Date().toISOString(),
+    data: {
+      verdict,
+      documentType: extras?.documentType ?? "unknown",
+      issuer,
+      ageBracket: ageBracket(age),
+      confidence,
+      flagIds: checks.filter((item) => item.status !== "pass").map((item) => item.id),
+    },
+  };
+  return {
+    verdict,
+    confidence,
+    cashierMessage: messageFor(verdict, checks, threshold),
+    age,
+    ageBracket: ageBracket(age),
+    ageThreshold: threshold,
+    meetsAgeRequirement: age == null ? null : age >= threshold,
+    expiration: extras?.expiration ?? "unknown",
+    documentType: extras?.documentType ?? "unknown",
+    documentTypeLabel: extras?.documentTypeLabel ?? "Unrecognized",
+    jurisdiction: extras?.jurisdiction ?? null,
+    iin: extras?.iin ?? null,
+    aamvaVersion: extras?.aamvaVersion ?? null,
+    summary: extras?.summary ?? {
+      name: "",
+      firstName: "",
+      middleName: "",
+      lastName: "",
+      dateOfBirth: null,
+      expirationDate: null,
+      issueDate: null,
+      documentNumber: "",
+      address: "",
+      sex: null,
+      height: null,
+      eyeColor: null,
+    },
+    checks,
+    eyeEvent,
+    rulesVersion: rules.manifest.version,
+    imageRetention: "none",
+    imageDiscarded: extras?.imageDiscarded ?? false,
+    frontCaptureBlocked: extras?.frontCaptureBlocked ?? false,
+    jurisdictionSubfileTypes: extras?.jurisdictionSubfileTypes ?? [],
+    recognized: extras?.recognized ?? false,
+  };
+}
+
+export function verifyDocument(input: VerifyInput): VerifyResult {
+  const rules = input.rules ?? getDefaultRules();
+  const asOf = input.asOf ?? todayIso(input.timeZone ?? "America/New_York");
+  const threshold = input.ageThreshold ?? rules.manifest.ageThreshold;
+  const hint = input.documentHint ?? "auto";
+  const parsed = parseDocument(input.payload ?? "", hint, asOf);
+  if (!parsed) {
+    return emptyResult(rules, threshold, asOf, [
+      makeCheck({
+        id: "document-recognized",
+        status: "warn",
+        severity: "major",
+        kind: "structure",
+        certainty: "ambiguous",
+        title: "Scan not recognized",
+        detail: "This scan is not an AAMVA barcode, ICAO MRZ, U.S. military barcode, or Mexico INE record. Rescan the back of the card.",
+      }),
+    ], { imageDiscarded: !!input.frontImageSupplied });
+  }
+
+  const checks: Check[] = [];
+  const rule = formatRule(parsed, rules);
+  const fields = parsed.fields;
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "headerCompliance")) {
+    if (parsed.structuralIssues.includes("header-truncated")) {
+      checks.push(makeCheck({ id: "header-compliance", status: "fail", kind: "structure", title: "AAMVA header", detail: "The AAMVA header is truncated or the version digits could not be read." }));
+    } else if (parsed.compliance === "exact") {
+      checks.push(makeCheck({ id: "header-compliance", status: "pass", kind: "structure", title: "AAMVA header", detail: "Compliance bytes @ LF RS CR are present and the ANSI header parsed." }));
+    } else if (parsed.compliance === "malformed") {
+      checks.push(makeCheck({ id: "header-compliance", status: "fail", kind: "counterfeit", title: "AAMVA header", detail: "Compliance bytes are present but do not match @ LF RS CR. Rescan, and review the card if the same header comes back." }));
+    } else {
+      checks.push(makeCheck({ id: "header-compliance", status: "pass", kind: "info", title: "AAMVA header", detail: "The printable AAMVA header parsed. Compliance control bytes were not in this scanner stream, which is normal for some keyboard wedges." }));
+    }
+  }
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "subfileIntegrity")) {
+    const hard = parsed.structuralIssues.filter((issue) => ["subfile-count", "subfile-directory", "subfile-range", "subfile-length", "subfile-overlap"].includes(issue));
+    if (!parsed.offsetsChecked) {
+      checks.push(makeCheck({ id: "subfile-integrity", status: "pass", kind: "structure", title: "Subfile integrity", detail: "Directory offsets were not checked because control separators were not in the scan. Element records were read directly." }));
+    } else if (hard.length) {
+      checks.push(makeCheck({ id: "subfile-integrity", status: "fail", kind: "counterfeit", title: "Subfile integrity", detail: `Subfile directory is inconsistent (${hard.join(", ")}). Broken lengths and offsets are a counterfeit-review flag. Rescan once, then compare the card.` }));
+    } else if (parsed.structuralIssues.includes("subfile-terminator")) {
+      checks.push(makeCheck({ id: "subfile-integrity", status: "warn", severity: "minor", kind: "structure", title: "Subfile integrity", detail: "A subfile is missing its segment terminator. Rescan if any field looks truncated." }));
+    } else {
+      checks.push(makeCheck({ id: "subfile-integrity", status: "pass", kind: "structure", title: "Subfile integrity", detail: "Subfile offsets and lengths line up with the barcode." }));
+    }
+  }
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "iinRegistry")) {
+    if (!parsed.iin) checks.push(makeCheck({ id: "iin-registry", status: "fail", title: "Issuer identification number", detail: "The barcode does not contain a 6-digit issuer identification number." }));
+    else if (!rule) checks.push(makeCheck({ id: "iin-registry", status: "fail", kind: "counterfeit", title: "Issuer identification number", detail: `IIN ${parsed.iin} is not in the current rules pack. Update the pack or treat the card as unrecognized.` }));
+    else checks.push(makeCheck({ id: "iin-registry", status: "pass", title: "Issuer identification number", detail: `IIN ${parsed.iin} is assigned to ${rule.name}.` }));
+  }
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "iinJurisdictionMatch")) {
+    if (rule && fields.jurisdiction) {
+      if (sameJurisdiction(rule, fields.jurisdiction)) checks.push(makeCheck({ id: "iin-jurisdiction", status: "pass", title: "IIN and jurisdiction", detail: `The issuer ${rule.name} matches jurisdiction code ${fields.jurisdiction}.` }));
+      else checks.push(makeCheck({ id: "iin-jurisdiction", status: "fail", kind: "counterfeit", title: "IIN and jurisdiction", detail: `IIN ${parsed.iin} belongs to ${rule.name}, but the barcode jurisdiction is ${fields.jurisdiction}. Compare both sides of the card.` }));
+    } else checks.push(makeCheck({ id: "iin-jurisdiction", status: "pass", title: "IIN and jurisdiction", detail: "Jurisdiction code was not present to compare, or the IIN is not in the pack." }));
+  }
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "versionDateWindow")) {
+    const window = rules.versionWindows.find((item) => item.version === parsed.aamvaVersion);
+    const year = fields.issueDate ? Number(fields.issueDate.slice(0, 4)) : null;
+    if (parsed.aamvaVersion == null || !window) {
+      checks.push(makeCheck({ id: "aamva-version", status: "warn", severity: "major", title: "AAMVA version", detail: parsed.aamvaVersion == null ? "AAMVA version could not be read." : `Version ${parsed.aamvaVersion} has no window in the rules pack. Add one when CDS confirms that design.` }));
+    } else if (year == null) {
+      checks.push(makeCheck({ id: "aamva-version", status: "warn", severity: "minor", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} could not be compared because the issue date is missing.` }));
+    } else {
+      const slack = rules.manifest.versionWindowSlackYears;
+      const outside = year < window.minIssueYear - slack || year > window.maxIssueYear + slack;
+      const edge = year < window.minIssueYear || year > window.maxIssueYear;
+      if (outside) checks.push(makeCheck({ id: "aamva-version", status: "fail", kind: "counterfeit", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is not consistent with an issue year of ${year}. The rules window is ${window.minIssueYear}–${window.maxIssueYear}.` }));
+      else if (edge) checks.push(makeCheck({ id: "aamva-version", status: "warn", severity: "minor", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is just outside the usual issue-year window (${window.minIssueYear}–${window.maxIssueYear}) but within the ${slack}-year slack. Confirm the card design.` }));
+      else checks.push(makeCheck({ id: "aamva-version", status: "pass", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is consistent with issue year ${year}.` }));
+    }
+  }
+
+  if (toggleEnabled(rules, "requiredElements")) {
+    const missing: string[] = [];
+    if (!fields.documentNumber) missing.push("document number");
+    if (!fields.dateOfBirth) missing.push("date of birth");
+    if (!fields.expirationDate) missing.push("expiration date");
+    if (!fields.lastName && !fields.fullName) missing.push("name");
+    checks.push(missing.length
+      ? makeCheck({ id: "required-elements", status: "fail", title: "Required elements", detail: `Missing ${missing.join(", ")}.` })
+      : makeCheck({ id: "required-elements", status: "pass", title: "Required elements", detail: "Document number, name, date of birth, and expiration are present." }));
+  }
+
+  if (toggleEnabled(rules, "dateSanity")) {
+    const problems: { level: "fail" | "warn"; text: string }[] = parsed.invalidDates.map((text) => ({ level: "fail" as const, text }));
+    if (fields.dateOfBirth && fields.dateOfBirth > asOf) problems.push({ level: "fail", text: "Date of birth is in the future." });
+    if (fields.dateOfBirth && ageOn(fields.dateOfBirth, asOf) > 120) problems.push({ level: "fail", text: "Date of birth is more than 120 years before the scan date." });
+    if (fields.issueDate && fields.issueDate > asOf) problems.push({ level: "fail", text: "Issue date is in the future." });
+    if (fields.issueDate && fields.dateOfBirth && fields.issueDate < fields.dateOfBirth) problems.push({ level: "fail", text: "Issue date is before the date of birth." });
+    if (fields.expirationDate && fields.issueDate && fields.expirationDate < fields.issueDate) problems.push({ level: "fail", text: "Expiration date is before the issue date." });
+    if (fields.expirationDate && fields.dateOfBirth && fields.expirationDate < fields.dateOfBirth) problems.push({ level: "fail", text: "Expiration date is before the date of birth." });
+    if (fields.issueDate && fields.expirationDate) {
+      const span = yearsBetween(fields.issueDate, fields.expirationDate);
+      const maxYears = rule?.maxValidityYears ?? rules.manifest.maxDocumentValidityYears;
+      if (span > maxYears + 5) problems.push({ level: "fail", text: `Expiration is ${span.toFixed(1)} years after issue, beyond the ${maxYears}-year jurisdiction window.` });
+      else if (span > maxYears + 1) problems.push({ level: "warn", text: `Expiration is ${span.toFixed(1)} years after issue, longer than the usual ${maxYears}-year term.` });
+    }
+    const fail = problems.filter((item) => item.level === "fail");
+    const warn = problems.filter((item) => item.level === "warn");
+    if (fail.length) checks.push(makeCheck({ id: "date-sanity", status: "fail", title: "Date sanity", detail: fail.map((item) => item.text).join(" ") }));
+    else if (warn.length) checks.push(makeCheck({ id: "date-sanity", status: "warn", severity: "minor", title: "Date sanity", detail: warn.map((item) => item.text).join(" ") }));
+    else checks.push(makeCheck({ id: "date-sanity", status: "pass", title: "Date sanity", detail: "Birth, issue, and expiration dates are in a possible order." }));
+  }
+
+  const age = fields.dateOfBirth ? ageOn(fields.dateOfBirth, asOf) : null;
+  if (fields.dateOfBirth) {
+    checks.push(age != null && age >= threshold
+      ? makeCheck({ id: "age-threshold", status: "pass", kind: "policy", title: "Age threshold", detail: `Calculated age is ${age}, which meets the ${threshold}+ requirement.` })
+      : makeCheck({ id: "age-threshold", status: "fail", kind: "policy", title: "Age threshold", detail: `Calculated age is ${age}. This document does not meet the ${threshold}+ requirement.` }));
+  }
+
+  let expiration: ExpirationStatus = "unknown";
+  if (fields.expirationDate) {
+    expiration = fields.expirationDate < asOf ? "expired" : "valid";
+    checks.push(expiration === "valid"
+      ? makeCheck({ id: "expiration", status: "pass", kind: "policy", title: "Expiration", detail: `Document is unexpired through ${fields.expirationDate}.` })
+      : makeCheck({ id: "expiration", status: "fail", kind: "policy", title: "Expiration", detail: `Document expired on ${fields.expirationDate}.` }));
+  }
+
+  if (toggleEnabled(rules, "documentNumberFormat") && rule && fields.documentNumber) {
+    const number = normalizedNumber(fields.documentNumber, parsed.family);
+    let matched = false;
+    for (const pattern of rule.documentNumber.patterns) {
+      try {
+        if (new RegExp(pattern).test(number)) matched = true;
+      } catch {
+        matched = false;
+      }
+    }
+    checks.push(matched
+      ? makeCheck({ id: "document-number-format", status: "pass", title: "Document number format", detail: `${rule.name}: ${rule.documentNumber.description}.` })
+      : makeCheck({ id: "document-number-format", status: "fail", kind: "counterfeit", title: "Document number format", detail: `Document number does not match the ${rule.name} pattern (${rule.documentNumber.description}). Compare it to the number printed on the card.` }));
+  }
+
+  if (parsed.family === "aamva" && toggleEnabled(rules, "countryConsistency")) {
+    if (!fields.country) checks.push(makeCheck({ id: "country-consistency", status: "pass", title: "Country code", detail: "Country code was not encoded. Older cards often omit it." }));
+    else if (rule && fields.country !== rule.country) checks.push(makeCheck({ id: "country-consistency", status: "fail", kind: "counterfeit", title: "Country code", detail: `Country ${fields.country} does not match issuer country ${rule.country}.` }));
+    else checks.push(makeCheck({ id: "country-consistency", status: "pass", title: "Country code", detail: `Country code ${fields.country} matches the issuer.` }));
+  }
+
+  if (parsed.family === "mrz" && toggleEnabled(rules, "mrzCheckDigits")) {
+    if (parsed.mrzFailures.length) {
+      checks.push(makeCheck({ id: "mrz-check-digits", status: "fail", kind: "counterfeit", title: "MRZ check digits", detail: parsed.mrzFailures.map((item) => item.detail).join(" ") }));
+    } else checks.push(makeCheck({ id: "mrz-check-digits", status: "pass", title: "MRZ check digits", detail: `All ${parsed.mrzChecks} ICAO 9303 check digits match.` }));
+    const issuerStatus = countryStatus(parsed.issuerCode);
+    if (issuerStatus === "valid") checks.push(makeCheck({ id: "mrz-issuer", status: "pass", title: "Issuing country", detail: `${parsed.issuerCode} is an ISO 3166-1 alpha-3 country code.` }));
+    else if (issuerStatus === "special") checks.push(makeCheck({ id: "mrz-issuer", status: "warn", severity: "major", title: "Issuing country", detail: `${parsed.issuerCode} is a special MRZ nationality code. Review the document before accepting it.` }));
+    else checks.push(makeCheck({ id: "mrz-issuer", status: "fail", title: "Issuing country", detail: `${parsed.issuerCode || "blank"} is not an ISO 3166-1 alpha-3 country code.` }));
+    const nationality = countryStatus(fields.jurisdiction);
+    if (fields.jurisdiction && nationality === "unknown") {
+      checks.push(makeCheck({ id: "mrz-nationality", status: "warn", severity: "major", title: "Nationality", detail: `Nationality ${fields.jurisdiction} is not an ISO 3166-1 alpha-3 code.` }));
+    } else if (fields.jurisdiction && nationality === "valid") {
+      checks.push(makeCheck({ id: "mrz-nationality", status: "pass", title: "Nationality", detail: `Nationality ${fields.jurisdiction} is a known country code.` }));
+    }
+  }
+
+  if (toggleEnabled(rules, "nameSanity")) {
+    if (/\d/.test(fields.firstName) || /\d/.test(fields.lastName)) checks.push(makeCheck({ id: "name-sanity", status: "fail", kind: "counterfeit", title: "Name characters", detail: "The name contains a digit. Compare the printed name; generated barcodes sometimes do this." }));
+    else checks.push(makeCheck({ id: "name-sanity", status: "pass", title: "Name characters", detail: "Name fields do not contain digits." }));
+  }
+
+  if (toggleEnabled(rules, "physicalRange")) {
+    if (fields.heightInches != null && (fields.heightInches < 20 || fields.heightInches > 110)) {
+      checks.push(makeCheck({ id: "physical-descriptors", status: "fail", title: "Physical descriptors", detail: `Height ${fields.heightInches} inches is outside a possible human range.` }));
+    } else if (fields.heightInches != null && (fields.heightInches < 36 || fields.heightInches > 96)) {
+      checks.push(makeCheck({ id: "physical-descriptors", status: "warn", severity: "minor", title: "Physical descriptors", detail: `Height ${fields.heightInches} inches is unusual. Confirm it on the card.` }));
+    } else if (fields.eyeRaw && !fields.eyeColor) {
+      checks.push(makeCheck({ id: "physical-descriptors", status: "warn", severity: "minor", title: "Physical descriptors", detail: `Eye color ${fields.eyeRaw} is not a known AAMVA code.` }));
+    } else checks.push(makeCheck({ id: "physical-descriptors", status: "pass", title: "Physical descriptors", detail: fields.heightInches == null && !fields.eyeRaw ? "No height or eye color was encoded." : "Height and eye color are in a possible range." }));
+  }
+
+  if (toggleEnabled(rules, "counterfeitSignatures")) {
+    const hits: string[] = [];
+    for (const signature of rules.signatures) {
+      const value = signatureValue(signature.target, parsed);
+      if (value == null) continue;
+      let matched = false;
+      try {
+        matched = new RegExp(signature.pattern).test(value);
+      } catch {
+        matched = false;
+      }
+      if (!matched) continue;
+      hits.push(signature.id);
+      checks.push(makeCheck({
+        id: `signature:${signature.id}`,
+        status: signature.severity === "fail" ? "fail" : "warn",
+        severity: signature.severity === "fail" ? "critical" : "minor",
+        kind: "counterfeit",
+        title: signature.title,
+        detail: signature.detail,
+      }));
+    }
+    if (!hits.length) checks.push(makeCheck({ id: "counterfeit-signatures", status: "pass", kind: "counterfeit", title: "Counterfeit fingerprints", detail: "No configured generator fingerprint matched this scan." }));
+  }
+
+  const front = mergeFront(input.front, input.frontText);
+  const military = parsed.family === "military" || hint === "military";
+  let frontCaptureBlocked = false;
+  if (military) {
+    frontCaptureBlocked = true;
+    const supplied = !!input.frontImageSupplied || frontHasData(front);
+    checks.push(makeCheck({
+      id: "military-front-block",
+      status: supplied ? "warn" : "pass",
+      severity: supplied ? "major" : "info",
+      kind: "privacy",
+      title: "Military ID image block",
+      detail: supplied
+        ? "Front data was discarded. 18 U.S.C. § 701 prohibits photographing U.S. military IDs. Age is taken from the barcode only, and the image was not stored."
+        : "Front photo capture stays off for U.S. military identification under 18 U.S.C. § 701. Age is taken from the barcode only.",
+    }));
+  } else if (toggleEnabled(rules, "frontCrossReference")) {
+    if (frontHasData(front)) checks.push(...matchFrontToBack(fields, front, rules));
+    else if (input.frontText?.trim()) {
+      checks.push(makeCheck({ id: "front-text", status: "warn", severity: "minor", kind: "front", title: "Front text", detail: "Front text did not contain labeled fields to compare. Paste OCR lines such as LAST:, DOB:, and DL: or enter the fields directly." }));
+    }
+    if (input.frontImageSupplied) {
+      checks.push(makeCheck({ id: "image-discarded", status: "pass", kind: "privacy", title: "Image retention", detail: "The front image was used only in memory for field extraction and was not stored." }));
+    }
+  }
+
+  const jurisdiction = rule && parsed.family === "aamva"
+    ? { code: rule.code, name: rule.name, country: rule.country }
+    : parsed.family === "military"
+      ? { code: "US-MIL", name: "U.S. Military", country: "USA" }
+      : parsed.family === "ine"
+        ? { code: "MX-INE", name: "Mexico INE / IFE", country: "MEX" }
+        : parsed.issuerCode
+          ? { code: parsed.issuerCode, name: parsed.issuerCode === "USA" ? "United States" : parsed.issuerCode === "CAN" ? "Canada" : parsed.issuerCode === "MEX" ? "Mexico" : parsed.issuerCode, country: parsed.issuerCode }
+          : null;
+
+  return emptyResult(rules, threshold, asOf, checks, {
+    age,
+    expiration,
+    documentType: parsed.documentType,
+    documentTypeLabel: parsed.documentTypeLabel,
+    jurisdiction,
+    iin: parsed.iin,
+    aamvaVersion: parsed.aamvaVersion,
+    summary: {
+      name: fields.fullName,
+      firstName: fields.firstName,
+      middleName: fields.middleName,
+      lastName: fields.lastName,
+      dateOfBirth: fields.dateOfBirth,
+      expirationDate: fields.expirationDate,
+      issueDate: fields.issueDate,
+      documentNumber: fields.documentNumber,
+      address: fields.addressLine,
+      sex: fields.sex,
+      height: fields.heightRaw,
+      eyeColor: fields.eyeColor,
+    },
+    imageDiscarded: !!input.frontImageSupplied,
+    frontCaptureBlocked,
+    jurisdictionSubfileTypes: parsed.jurisdictionSubfileTypes,
+    recognized: true,
+  });
+}
