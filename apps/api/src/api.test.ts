@@ -66,6 +66,20 @@ describe("local API", () => {
     expect(body.verdict).toBe("PASS");
     expect(body.meetsAgeRequirement).toBe(true);
     expect(body.summary.lastName).toBe("FELLWORTH");
+    const backOnly = await post(ctx, "/api/v1/verify", {
+      storeId: "cds-nc-charlotte",
+      cashierId: "cashier-1",
+      registerId: "reg-1",
+      asOf: AS_OF,
+      payload: ncLicense(),
+      scanScope: "back",
+      frontText: "LAST: SOMEONEELSE\nDOB: 01/01/2000\n",
+    });
+    const backBody = backOnly.body as { verdict: string; cashierMessage: string; checks: { id: string; status: string }[] };
+    expect(backBody.verdict).toBe("PASS");
+    expect(backBody.checks.find((item) => item.id === "back-only")?.status).toBe("pass");
+    expect(backBody.checks.some((item) => item.id.startsWith("front-"))).toBe(false);
+    expect(backBody.cashierMessage).toMatch(/Back of the ID only/);
     const audit = await dispatch(ctx, { method: "GET", url: "/api/v1/audit?storeId=cds-nc-charlotte" });
     const serialized = JSON.stringify(audit.body);
     expect(serialized).not.toContain("FELLWORTH");

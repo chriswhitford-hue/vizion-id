@@ -6,6 +6,7 @@ import { FRONT_HINT, GuideTracker, selectSharpestFrame } from "./vision/frame.js
 import { frameFromVideo, frontFrameFromVideo } from "./vision/image.js";
 import { loadOcrWorker, recognizeText } from "./vision/ocr.js";
 import { discardPixels, extractScanText, looksLikeMilitary } from "./vision/text.js";
+import { outcomeAfterBack, type ScanScope } from "./scanMode.js";
 
 type Step = "back" | "front" | "done";
 
@@ -45,16 +46,18 @@ export function MobileScan({
 }: {
   frontBlocked: boolean;
   busy: boolean;
-  onVerify: (payload: string, frontText?: string) => void;
+  onVerify: (payload: string, frontText?: string, scope?: ScanScope) => void;
   onRescan?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onVerifyRef = useRef(onVerify);
   const stepRef = useRef<Step>("back");
+  const scopeRef = useRef<ScanScope>("full");
   const payloadRef = useRef("");
   const lockRef = useRef(false);
   onVerifyRef.current = onVerify;
   const [step, setStep] = useState<Step>("back");
+  const [scope, setScope] = useState<ScanScope>("full");
   const [cameraOn, setCameraOn] = useState(false);
   const [tone, setTone] = useState<"grey" | "green">("grey");
   const [frontHint, setFrontHint] = useState<string>(FRONT_HINT.edges);
@@ -89,21 +92,31 @@ export function MobileScan({
     setStep("done");
     stepRef.current = "done";
     setStatus("U.S. military ID. The front photo was skipped and nothing was stored.");
-    onVerifyRef.current(found);
+    onVerifyRef.current(found, undefined, scopeRef.current);
   }
 
-  function commitBack(found: string) {
+  function commitBack(found: string): "done" | "front" {
     payloadRef.current = found;
     setError("");
-    if (looksLikeMilitary(found)) {
+    const military = looksLikeMilitary(found);
+    const outcome = outcomeAfterBack(scopeRef.current, military);
+    if (military) {
       showMilitaryNotice(found);
-      return;
+      return "done";
     }
     setMilitaryHit(false);
+    if (!outcome.promptFront) {
+      setStep("done");
+      stepRef.current = "done";
+      setStatus("Back of ID verified. No front photo was requested.");
+      onVerifyRef.current(found, undefined, "back");
+      return "done";
+    }
     setStep("front");
     stepRef.current = "front";
     setStatus("Back read. Flip the card and hold the front in the frame.");
-    onVerifyRef.current(found);
+    onVerifyRef.current(found, undefined, "full");
+    return "front";
   }
 
   useEffect(() => {
@@ -173,19 +186,18 @@ export function MobileScan({
               mark("green");
               await wait(220);
               if (stopped) return;
-              if (looksLikeMilitary(found)) {
+              const next = commitBack(found);
+              if (next === "done") {
                 stopped = true;
                 window.clearTimeout(timer.id);
                 stopStream(videoRef.current);
                 setCameraOn(false);
-                commitBack(found);
                 return;
               }
               tracker.reset();
               armFrontAt = performance.now() + 700;
               mark("grey");
               paintHint(FRONT_HINT.edges);
-              commitBack(found);
             }
           } else if (stepRef.current === "front") {
             if (performance.now() < armFrontAt) {
@@ -232,7 +244,7 @@ export function MobileScan({
                       setStatus("Front text was read locally and the photo was discarded.");
                       setStep("done");
                       stepRef.current = "done";
-                      onVerifyRef.current(payloadRef.current, text);
+                      onVerifyRef.current(payloadRef.current, text, "full");
                       return;
                     }
                   }
@@ -264,6 +276,12 @@ export function MobileScan({
       burstCanvas.height = 0;
     };
   }, [cameraOn]);
+
+  function chooseScope(next: ScanScope) {
+    scopeRef.current = next;
+    setScope(next);
+    startCamera("back");
+  }
 
   function startCamera(next: Step) {
     setError("");
@@ -341,7 +359,7 @@ export function MobileScan({
       setStatus("Front text was read locally and the photo was discarded.");
       setStep("done");
       stepRef.current = "done";
-      onVerify(payloadRef.current, text);
+      onVerify(payloadRef.current, text, "full");
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? `${cause.message} The photo was discarded.` : "The front could not be read. The photo was discarded.");
@@ -386,7 +404,7 @@ export function MobileScan({
         setStatus("Front text was read locally and the photo was discarded.");
         setStep("done");
         stepRef.current = "done";
-        onVerify(payloadRef.current, text);
+        onVerify(payloadRef.current, text, "full");
         return;
       }
       frame = frameFromVideo(video, canvas, 2560);
@@ -426,10 +444,14 @@ export function MobileScan({
   return (
     <section className="camera-flow" id="camera" data-testid="camera-flow" data-step={step}>
       <h2>Scan ID</h2>
-      <p className="lead">The rear camera reads the barcode or MRZ, then the front. The document type is detected from the scan. Photos are wiped after they are read.</p>
-      <div className="camera-steps" data-testid="camera-step">
+      <p className="lead">Scan the full ID, or only the back. The document type is detected from the barcode or MRZ. Photos are wiped after they are read.</p>
+      <div className="camera-steps" data-testid="camera-step" data-mode={scope}>
         <span data-current={step === "back" ? "true" : "false"}>1 · Back</span>
-        <span data-current={step === "front" ? "true" : "false"}>2 · Front</span>
+        {scope === "back" && (cameraOn || step === "done") ? (
+          <span data-current="false" data-skipped="true">Front not required</span>
+        ) : (
+          <span data-current={step === "front" ? "true" : "false"}>2 · Front</span>
+        )}
       </div>
       {secure ? null : (
         <p data-testid="camera-https">
@@ -451,9 +473,14 @@ export function MobileScan({
         </div>
       ) : null}
       {step === "back" && !cameraOn ? (
-        <button type="button" className="camera-go" data-testid="back-camera" disabled={locked} onClick={() => startCamera("back")}>
-          Scan ID
-        </button>
+        <div className="scan-split" data-testid="scan-split">
+          <button type="button" className="camera-go" data-testid="scan-full" disabled={locked} onClick={() => chooseScope("full")}>
+            Scan Full ID
+          </button>
+          <button type="button" className="camera-go" data-testid="scan-back-only" disabled={locked} onClick={() => chooseScope("back")}>
+            Scan Back of ID
+          </button>
+        </div>
       ) : null}
       {step === "front" && !cameraOn && !showMilitary ? (
         <button type="button" className="camera-go" data-testid="front-live" disabled={locked || !payloadRef.current} onClick={() => startCamera("front")}>
@@ -513,7 +540,7 @@ export function MobileScan({
           <button type="button" className="camera-alt" data-testid="rescan-back" onClick={rescanBack}>
             Rescan Back Barcode
           </button>
-          <button type="button" className="camera-alt" data-testid="camera-again" onClick={() => { onRescanRef.current?.(); setStep("back"); stepRef.current = "back"; payloadRef.current = ""; setMilitaryHit(false); setStatus(""); setError(""); paintTone("grey"); }}>
+          <button type="button" className="camera-alt" data-testid="camera-again" onClick={() => { onRescanRef.current?.(); scopeRef.current = "full"; setScope("full"); setStep("back"); stepRef.current = "back"; payloadRef.current = ""; setMilitaryHit(false); setStatus(""); setError(""); paintTone("grey"); }}>
             Scan Next ID
           </button>
         </div>

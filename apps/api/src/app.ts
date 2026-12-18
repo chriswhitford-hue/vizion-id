@@ -310,13 +310,15 @@ export async function dispatch(ctx: AppContext, request: ApiRequest): Promise<Ap
     if (!payload.trim()) return error(400, "INVALID_BODY", "A barcode or MRZ payload is required.");
     const hint = trimmed(body.documentHint, 20);
     const documentHint: DocumentHint = hint === "aamva" || hint === "mrz" || hint === "military" || hint === "mexico" ? hint : "auto";
-    const front = body.front && typeof body.front === "object" && !Array.isArray(body.front) ? (body.front as FrontFields) : undefined;
+    const backOnly = trimmed(body.scanScope, 8) === "back";
+    const front = !backOnly && body.front && typeof body.front === "object" && !Array.isArray(body.front) ? (body.front as FrontFields) : undefined;
     const result = verifyDocument({
       payload,
       asOf: trimmed(body.asOf, 10) || undefined,
       ageThreshold: typeof body.ageThreshold === "number" ? body.ageThreshold : store.ageThreshold,
       front,
-      frontText: text(body.frontText, 8000) || undefined,
+      frontText: backOnly ? undefined : text(body.frontText, 8000) || undefined,
+      scanScope: backOnly ? "back" : "full",
       documentHint,
       rules: ctx.rules,
       frontImageSupplied: imageSupplied,

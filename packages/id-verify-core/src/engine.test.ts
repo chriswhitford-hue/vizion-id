@@ -1476,4 +1476,43 @@ describe("real cards from every issuer family", () => {
     expect(military.verdict).toBe("PASS");
     expect(buildDodCode39({ edipi: "8472910355", branch: "F" })).toHaveLength(18);
   });
+
+  it("accepts a back-only scan and still fails a real expiration problem", () => {
+    const payload = license({
+      iin: "636014",
+      jurisdiction: "CA",
+      documentNumber: "D8472913",
+      dateOfBirth: "1990-04-02",
+      issueDate: "2022-04-02",
+      expirationDate: "2030-04-02",
+      city: "SACRAMENTO",
+      postal: "95814",
+    });
+    const back = verifyDocument({ payload, asOf: AS_OF, rules, scanScope: "back" });
+    expect(back.verdict, back.cashierMessage).toBe("PASS");
+    expect(back.checks.find((item) => item.id === "back-only")?.status).toBe("pass");
+    expect(back.checks.some((item) => item.id.startsWith("front-"))).toBe(false);
+    expect(back.cashierMessage).toMatch(/Back of the ID only/);
+    const full = verifyDocument({ payload, asOf: AS_OF, rules, scanScope: "full" });
+    expect(full.checks.some((item) => item.id === "back-only")).toBe(false);
+    const expired = verifyDocument({
+      payload: license({
+        iin: "636014",
+        jurisdiction: "CA",
+        documentNumber: "D8472913",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2018-04-02",
+        expirationDate: "2020-04-02",
+        city: "SACRAMENTO",
+        postal: "95814",
+      }),
+      asOf: AS_OF,
+      rules,
+      scanScope: "back",
+    });
+    expect(expired.verdict).toBe("FAIL");
+    expect(expired.checks.find((item) => item.id === "expiration")?.status).toBe("fail");
+    expect(expired.checks.find((item) => item.id === "back-only")?.status).toBe("pass");
+    expect(expired.checks.some((item) => item.id.startsWith("front-"))).toBe(false);
+  });
 });

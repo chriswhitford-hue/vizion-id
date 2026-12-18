@@ -77,6 +77,9 @@ function Verdict({ result, gate, gateCode }: { result: ScanResult | null; gate: 
         <p className="detected-jurisdiction" data-testid="detected-jurisdiction">{result.jurisdiction ? `${result.jurisdiction.name} · ${result.jurisdiction.code}` : "Issuing jurisdiction was not read"}</p>
         <h2 data-testid="verdict">{result.verdict}</h2>
         <p data-testid="cashier-message">{result.cashierMessage}</p>
+        {result.checks.some((check) => check.id === "back-only") ? (
+          <p data-testid="back-only-note">Back of ID only. No front photo was required.</p>
+        ) : null}
         {flagged.length ? (
           <ol className="flagged-checks" data-testid="flagged-checks">
             {flagged.map((check) => (
@@ -321,7 +324,7 @@ function useDesk(asOf: string) {
     sessionStorage.setItem("vizion-id-store", id);
   }
 
-  async function execute(next?: { payload: string; front?: FrontFields; frontText?: string; hint: DocumentHint; blocked: boolean }) {
+  async function execute(next?: { payload: string; front?: FrontFields; frontText?: string; hint: DocumentHint; blocked: boolean; scanScope?: "full" | "back" }) {
     const current = next ?? { payload, front, frontText, hint, blocked };
     if (!current.payload.trim()) {
       setGate("Scan a barcode or MRZ first.");
@@ -338,9 +341,10 @@ function useDesk(asOf: string) {
       registerId,
       asOf,
       payload: current.payload,
-      front: current.blocked ? undefined : compactFront(current.front),
-      frontText: current.blocked || !current.frontText?.trim() ? undefined : current.frontText,
+      front: current.blocked || current.scanScope === "back" ? undefined : compactFront(current.front),
+      frontText: current.blocked || current.scanScope === "back" || !current.frontText?.trim() ? undefined : current.frontText,
       documentHint: current.hint,
+      scanScope: current.scanScope,
     });
     setBusy(false);
     if (!outcome.ok || !outcome.result) {
@@ -424,12 +428,13 @@ function Desk({ embed }: { embed: boolean }) {
           frontBlocked={frontBlocked}
           busy={desk.busy}
           onRescan={desk.clearScan}
-          onVerify={(payload, frontText) => {
+          onVerify={(payload, frontText, scanScope) => {
             const military = looksLikeMilitary(payload);
+            const backOnly = scanScope === "back";
             desk.setPayload(payload);
             desk.setHint(military ? "military" : "auto");
             desk.setBlocked(military);
-            if (military) {
+            if (military || backOnly) {
               desk.setFront({});
               desk.setFrontText("");
             } else if (frontText !== undefined) {
@@ -437,10 +442,11 @@ function Desk({ embed }: { embed: boolean }) {
             }
             void desk.execute({
               payload,
-              front: military || frontText === undefined ? undefined : desk.front,
-              frontText: military || frontText === undefined ? undefined : frontText,
+              front: military || backOnly || frontText === undefined ? undefined : desk.front,
+              frontText: military || backOnly || frontText === undefined ? undefined : frontText,
               hint: military ? "military" : "auto",
               blocked: military,
+              scanScope: backOnly ? "back" : "full",
             });
           }}
         />

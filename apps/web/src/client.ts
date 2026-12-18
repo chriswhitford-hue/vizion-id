@@ -48,6 +48,7 @@ export interface VerifyRequest {
   front?: FrontFields;
   frontText?: string;
   documentHint?: string;
+  scanScope?: "full" | "back";
 }
 
 export interface VerifyOutcome {
@@ -258,9 +259,10 @@ export async function verifyScan(request: VerifyRequest): Promise<VerifyOutcome>
         registerId: request.registerId,
         asOf: request.asOf,
         payload: request.payload,
-        front: request.front,
-        frontText: request.frontText,
+        front: request.scanScope === "back" ? undefined : request.front,
+        frontText: request.scanScope === "back" ? undefined : request.frontText,
         documentHint: request.documentHint,
+        scanScope: request.scanScope,
         ageThreshold: store.ageThreshold,
       }),
     });
@@ -277,8 +279,9 @@ export async function verifyScan(request: VerifyRequest): Promise<VerifyOutcome>
     payload: request.payload,
     asOf: request.asOf,
     ageThreshold: store.ageThreshold,
-    front: request.front,
-    frontText: request.frontText,
+    front: request.scanScope === "back" ? undefined : request.front,
+    frontText: request.scanScope === "back" ? undefined : request.frontText,
+    scanScope: request.scanScope,
     documentHint: hintOf(request.documentHint),
     rules: state.rules,
   });

@@ -25,6 +25,7 @@ export interface VerifyInput {
   ageThreshold?: number;
   front?: import("./types.js").FrontFields;
   frontText?: string;
+  scanScope?: "full" | "back";
   documentHint?: DocumentHint;
   rules?: RulesPack;
   frontImageSupplied?: boolean;
@@ -232,8 +233,10 @@ function messageFor(verdict: VerifyResult["verdict"], checks: Check[], threshold
     return tip ? `${base} ${tip.detail}` : base;
   }
   const matched = checks.find((item) => item.id === "front-corroboration" && item.status === "pass");
+  const backOnly = checks.find((item) => item.id === "back-only" && item.status === "pass");
   const base = `${threshold}+ PASS — engine checks cleared. Match the person to the photo on the card.`;
-  return matched ? `${base} ${matched.detail}` : base;
+  const withFront = matched ? `${base} ${matched.detail}` : base;
+  return backOnly ? `${withFront} ${backOnly.detail}` : withFront;
 }
 
 function emptyResult(rules: RulesPack, threshold: number, asOf: string, checks: Check[], extras?: Partial<VerifyResult>): VerifyResult {
@@ -703,6 +706,16 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
     if (input.frontImageSupplied) {
       checks.push(makeCheck({ id: "image-discarded", status: "pass", kind: "privacy", title: "Image retention", detail: "The front image was used only in memory for field extraction and was not stored." }));
     }
+  }
+
+  if (input.scanScope === "back" && !military && !frontHasData(front) && typeof input.frontText !== "string") {
+    checks.push(makeCheck({
+      id: "back-only",
+      status: "pass",
+      kind: "info",
+      title: "Back of ID only",
+      detail: "Back of the ID only. Age, expiration, and barcode checks ran without a front photo, so a missing front is not a mismatch.",
+    }));
   }
 
   const counterfeitWarnings = checks.filter((item) => item.status === "warn" && item.kind === "counterfeit");
