@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { credentialsMatch, isSameSiteWrite, readAuthConfig, readCookie, readSession, requestIsHttps, revokeSession, sessionCookie, SESSION_COOKIE, signSession } from "./auth.js";
 import { dispatch, isPrivateHost, MAX_BODY_BYTES, readRulesDirectory, safeStaticPath, watchRulesDirectory, writeRulesDirectory, createContext, type AppContext } from "./app.js";
+import { handleIntellicheck, isIntellicheckPath } from "./intellicheck.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const packagedRules = path.join(root, "rules");
@@ -67,6 +68,27 @@ function send(res: http.ServerResponse, status: number, body: unknown, origin: s
   if (extra) Object.assign(headers, extra);
   res.writeHead(status, headers);
   res.end(JSON.stringify(body));
+}
+
+function headerValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function sendText(res: http.ServerResponse, status: number, body: string, contentType: string): void {
+  res.writeHead(status, { "content-type": contentType, "cache-control": "no-store" });
+  res.end(body);
+}
+
+async function readBody(req: http.IncomingMessage): Promise<{ raw: string } | { status: 413 }> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) return { status: 413 };
+    chunks.push(buffer);
+  }
+  return { raw: Buffer.concat(chunks).toString("utf8") };
 }
 
 function field(body: unknown, key: string): string {
@@ -136,26 +158,45 @@ export function startServer(ctx = createContext()): http.Server {
       send(res, 200, { ok: true, status: "ok", product: "vizion-id" }, origin);
       return;
     }
+    if (isIntellicheckPath(pathname)) {
+      if (req.method !== "POST") {
+        sendText(res, 405, "Method not allowed", "text/plain; charset=utf-8");
+        return;
+      }
+      const uploaded = await readBody(req);
+      if ("status" in uploaded) {
+        sendText(res, 413, "Request is too large.", "text/plain; charset=utf-8");
+        req.destroy();
+        return;
+      }
+      try {
+        const result = handleIntellicheck({
+          raw: uploaded.raw,
+          contentType: headerValue(req.headers["content-type"]),
+          soapAction: headerValue(req.headers.soapaction),
+          env: process.env,
+        });
+        sendText(res, result.status, result.body, result.contentType);
+      } catch {
+        console.error("Intellicheck request failed");
+        sendText(res, 500, "Request failed", "text/plain; charset=utf-8");
+      }
+      return;
+    }
     if (!pathname.startsWith("/api/")) {
       if (serveStatic(res, pathname)) return;
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("VIZION ID API is running. The web app has not been built yet.");
       return;
     }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      size += buffer.length;
-      if (size > MAX_BODY_BYTES) {
-        send(res, 413, { error: "Request is too large. ID images are not accepted.", code: "PAYLOAD_TOO_LARGE" }, origin);
-        req.destroy();
-        return;
-      }
-      chunks.push(buffer);
+    const uploaded = await readBody(req);
+    if ("status" in uploaded) {
+      send(res, 413, { error: "Request is too large. ID images are not accepted.", code: "PAYLOAD_TOO_LARGE" }, origin);
+      req.destroy();
+      return;
     }
     let body: unknown;
-    const raw = Buffer.concat(chunks).toString("utf8");
+    const raw = uploaded.raw;
     if (raw) {
       try {
         body = JSON.parse(raw);

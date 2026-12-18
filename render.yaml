@@ -19,3 +19,5 @@ services:
         sync: false
       - key: VIZION_ID_SESSION_SECRET
         generateValue: true
+      - key: VIZION_ID_INTELLICHECK_API_KEYS
+        sync: false

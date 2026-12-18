@@ -66,6 +66,8 @@ All routes are local. A store with the module turned off receives `403` and `MOD
 | `POST` | `/api/v1/auth/login` | Start a signed session. |
 | `POST` | `/api/v1/auth/logout` | Clear the session cookie. |
 | `GET` | `/api/v1/auth/me` | Whether this register requires a sign-in. |
+| `POST` | `/IDCheckWS/IDCheckWS.asmx` | POS VIZION Intellicheck SOAP 1.1 `ProcessData`. |
+| `POST` | `/IDCheckWS.asmx` | Same SOAP call, on the short path. |
 
 ## Sign-in
 
@@ -78,6 +80,19 @@ Any other value of `VIZION_ID_AUTH_ENABLED` is also a configuration error. A sig
 `POST /api/v1/verify` also returns a `vizion-eye.v1` event. Repeated failures, overrides, and skipped checks get their own event types. The process does not transmit those events.
 
 Browser origins are reflected only for localhost and private LAN hosts.
+
+## POS VIZION Intellicheck
+
+POS VIZION does not need a code change. In `POS Setup > Intellicheck`, change only the API key and the endpoint URL.
+
+- **API Key:** one value from `VIZION_ID_INTELLICHECK_API_KEYS`
+- **Endpoint URL:** `https://<host>/IDCheckWS/IDCheckWS.asmx`
+
+On the hosted service that URL is `https://vizion-id.onrender.com/IDCheckWS/IDCheckWS.asmx`. `POST /IDCheckWS.asmx` accepts the same call. The register sends `Content-Type: text/xml; charset=utf-8` and `SOAPAction: http://icmobil.com/IDCheckWS/ProcessData`. The key travels in `<apiKey>`. This path does not use the cashier sign-in cookie.
+
+`VIZION_ID_INTELLICHECK_API_KEYS` is a comma-separated list in the host environment. If it is unset, or the key does not match, the service returns HTTP 401 and POS treats the scan as failed. A recognized license returns `DocumentProcessOK` with `Expired` of `Yes` or `No`. A corrupt or truncated barcode returns `DocumentProcessBadRead`. A readable barcode that is not an ID, such as a product code or a URL, returns `DocumentProcessUnknown`.
+
+Do not put a real API key in the repository, the blueprint, or this document. The service does not write the API key, the barcode, or the SOAP response to the log.
 
 ## Rules pack
 
