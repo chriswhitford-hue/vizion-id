@@ -37,6 +37,8 @@ export interface StandardLicenseInput {
   dateFormat?: "MMDDCCYY" | "CCYYMMDD";
   discriminator?: string;
   includeJurisdictionSubfile?: boolean;
+  jurisdictionSubfileType?: string;
+  extraElements?: [string, string][];
 }
 
 function encodeSubfile(type: string, elements: [string, string][]): string {
@@ -70,7 +72,7 @@ export function buildStandardLicense(input: StandardLicenseInput): string {
   const version = input.version ?? 10;
   const sex = input.sex === "F" ? "2" : input.sex === "X" ? "9" : "1";
   const height = `${String(input.heightInches ?? 70).padStart(3, "0")} IN`;
-  const format = input.dateFormat ?? "MMDDCCYY";
+  const format = input.dateFormat ?? (input.country === "CAN" ? "CCYYMMDD" : "MMDDCCYY");
   const elements: [string, string][] = [];
   const first = input.firstName ?? "JORDAN";
   const middle = input.middleName ?? "QUINN";
@@ -95,12 +97,18 @@ export function buildStandardLicense(input: StandardLicenseInput): string {
     ["DCG", input.country ?? "USA"],
     ["DCF", input.discriminator ?? `CF${input.documentNumber}`.replace(/[^A-Z0-9]/g, "").slice(0, 20)],
   );
+  if (version >= 4) elements.push(["DDE", "N"], ["DDF", "N"], ["DDG", "N"], ["DCA", "C"], ["DCB", "NONE"], ["DCD", "NONE"]);
+  for (const [key, value] of input.extraElements ?? []) {
+    const index = elements.findIndex(([id]) => id === key);
+    if (index >= 0) elements[index] = [key, value];
+    else elements.push([key, value]);
+  }
   const initial = input.jurisdiction.replace(/[^A-Z]/gi, "").slice(0, 1).toUpperCase() || "N";
   return buildAamvaBarcode({
     iin: input.iin,
     version,
     elements,
-    jurisdictionSubfileType: `Z${initial}`,
+    jurisdictionSubfileType: input.jurisdictionSubfileType ?? `Z${initial}`,
     jurisdictionElements: input.includeJurisdictionSubfile === false ? undefined : [["ZZA", "CDS"]],
   });
 }

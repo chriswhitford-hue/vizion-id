@@ -1,8 +1,8 @@
 {
   "manifest": {
     "packId": "cds.vizion-id.rules",
-    "version": "2026.12.1",
-    "published": "2026-12-17",
+    "version": "2026.12.2",
+    "published": "2026-12-18",
     "publisher": "CDS Group, Inc.",
     "description": "Hot-reloadable jurisdiction and counterfeit rules for VIZION ID. Edit these JSON files to add a newly assigned IIN, a changed driver-license number shape, an AAMVA version window, or a barcode fingerprint. The engine does not need a code change to pick them up.",
     "sources": [
@@ -13,7 +13,7 @@
     ],
     "ageThreshold": 21,
     "versionWindowSlackYears": 4,
-    "maxDocumentValidityYears": 8,
+    "maxDocumentValidityYears": 10,
     "toggles": {
       "headerCompliance": true,
       "subfileIntegrity": true,
@@ -42,7 +42,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AL",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–8 digits",
@@ -59,7 +59,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "AK",
@@ -71,7 +72,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AK",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–7 digits",
@@ -88,7 +89,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "AZ",
@@ -100,7 +102,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AZ",
-      "maxValidityYears": 8,
+      "maxValidityYears": 50,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 8 digits, or 9 digits",
@@ -117,7 +119,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "AR",
@@ -129,7 +132,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AR",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "4–9 digits",
@@ -146,7 +149,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "CA",
@@ -158,7 +162,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "CA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 7 digits",
@@ -175,7 +179,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZC"
     },
     {
       "code": "CO",
@@ -187,7 +192,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "CO",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9 digits, 1 letter + 3–6 digits, or 2 letters + 2–5 digits",
@@ -204,7 +209,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZC"
     },
     {
       "code": "CT",
@@ -216,7 +222,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "CT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9 digits",
@@ -233,7 +239,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZC"
     },
     {
       "code": "DE",
@@ -245,7 +252,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "DE",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–7 digits",
@@ -262,7 +269,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZD"
     },
     {
       "code": "FL",
@@ -274,7 +282,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "FL",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 12 digits",
@@ -291,7 +299,9 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZF",
+      "dlEncodingRule": "FL_LEGACY_PRE_2024_07_31"
     },
     {
       "code": "GA",
@@ -303,7 +313,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "GA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7–9 digits",
@@ -320,7 +330,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZG"
     },
     {
       "code": "HI",
@@ -332,7 +343,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "HI",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 8 digits, or 9 digits",
@@ -349,7 +360,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZH"
     },
     {
       "code": "ID",
@@ -361,7 +373,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "ID",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "2 letters + 6 digits + 1 letter, or 9 digits",
@@ -378,7 +390,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZI"
     },
     {
       "code": "IL",
@@ -390,7 +403,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "IL",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 11 or 12 digits",
@@ -407,7 +420,9 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZI",
+      "dlEncodingRule": "IL_SOUNDEX_DOB"
     },
     {
       "code": "IN",
@@ -419,7 +434,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "IN",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 9 digits, or 9–10 digits",
@@ -436,7 +451,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZI"
     },
     {
       "code": "IA",
@@ -448,7 +464,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "IA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9 digits, or 3 digits + 2 letters + 4 digits",
@@ -465,7 +481,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZI"
     },
     {
       "code": "KS",
@@ -477,7 +494,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "KS",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "letter-digit-letter-digit-letter, 1 letter + 8 digits, or 9 digits",
@@ -494,7 +511,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZK"
     },
     {
       "code": "KY",
@@ -506,7 +524,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "KY",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 8–9 digits, or 9 digits",
@@ -523,7 +541,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZK"
     },
     {
       "code": "LA",
@@ -535,7 +554,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "LA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–9 digits",
@@ -552,7 +571,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZL"
     },
     {
       "code": "ME",
@@ -564,7 +584,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "ME",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 digits, 7 digits + 1 letter, or 8 digits",
@@ -581,7 +601,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MD",
@@ -593,7 +614,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MD",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 12 digits",
@@ -610,7 +631,9 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM",
+      "dlEncodingRule": "MD_MI_SOUNDEX_SOFT"
     },
     {
       "code": "MA",
@@ -622,7 +645,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 8 digits, or 9 digits",
@@ -639,7 +662,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MI",
@@ -651,7 +675,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MI",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 10 digits, or 1 letter + 12 digits",
@@ -668,7 +692,9 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM",
+      "dlEncodingRule": "MD_MI_SOUNDEX_SOFT"
     },
     {
       "code": "MN",
@@ -680,7 +706,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MN",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 12 digits",
@@ -697,7 +723,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MS",
@@ -709,7 +736,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MS",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9 digits",
@@ -726,7 +753,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MO",
@@ -738,7 +766,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MO",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "Several issued forms, including 9 digits and 3 digits + letter + 6 digits",
@@ -755,7 +783,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MT",
@@ -767,7 +796,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 12,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "3 letters + 10 digits, 1 letter + 8 digits, 9 digits, or 13–14 digits",
@@ -784,7 +813,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "NE",
@@ -796,7 +826,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NE",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 6–8 digits",
@@ -813,7 +843,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NV",
@@ -825,7 +856,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NV",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9–10 digits, 12 digits, or X + 8 digits",
@@ -842,7 +873,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NH",
@@ -854,7 +886,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NH",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "2 digits + 3 letters + 5 digits",
@@ -871,7 +903,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NJ",
@@ -883,7 +916,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NJ",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 14 digits",
@@ -900,7 +933,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NM",
@@ -912,7 +946,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NM",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "8–9 digits",
@@ -929,7 +963,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NY",
@@ -941,7 +976,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NY",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "Several issued forms, including 8–9 digits and 1 letter + 7 digits",
@@ -958,7 +993,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NC",
@@ -987,7 +1023,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes. May 2024+ cards are polycarbonate: DOB and expiration are tactile laser-engraved, with a ghost portrait and a transparent window.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "ND",
@@ -999,7 +1036,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "ND",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "3 letters + 6 digits, or 9 digits",
@@ -1016,7 +1053,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "OH",
@@ -1028,7 +1066,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "OH",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 4–8 digits, 2 letters + 3–7 digits, or 8 digits",
@@ -1045,7 +1083,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZO"
     },
     {
       "code": "OK",
@@ -1057,7 +1096,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "OK",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 9 digits, or 9 digits",
@@ -1074,7 +1113,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZO"
     },
     {
       "code": "OR",
@@ -1086,7 +1126,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "OR",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–9 digits",
@@ -1103,7 +1143,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZO"
     },
     {
       "code": "PA",
@@ -1115,7 +1156,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "PA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "8 digits",
@@ -1132,7 +1173,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZP"
     },
     {
       "code": "RI",
@@ -1144,7 +1186,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "RI",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 digits, or 1 letter + 6 digits",
@@ -1161,7 +1203,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZR"
     },
     {
       "code": "SC",
@@ -1173,7 +1216,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "SC",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–11 digits",
@@ -1190,7 +1233,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZS"
     },
     {
       "code": "SD",
@@ -1202,7 +1246,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "SD",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "6–10 digits, or 12 digits",
@@ -1219,7 +1263,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZS"
     },
     {
       "code": "TN",
@@ -1231,7 +1276,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "TN",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7–9 digits",
@@ -1248,7 +1293,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZT"
     },
     {
       "code": "TX",
@@ -1260,7 +1306,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "TX",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7–8 digits",
@@ -1277,7 +1323,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZT"
     },
     {
       "code": "UT",
@@ -1289,7 +1336,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "UT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "4–10 digits",
@@ -1306,7 +1353,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZU"
     },
     {
       "code": "VT",
@@ -1318,7 +1366,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "VT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "8 digits, or 7 digits + A",
@@ -1335,7 +1383,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZV"
     },
     {
       "code": "VA",
@@ -1347,7 +1396,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "VA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 8–11 digits, or 9 digits",
@@ -1364,7 +1413,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZV"
     },
     {
       "code": "WA",
@@ -1376,7 +1426,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "WA",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "12 characters beginning with 1–7 letters",
@@ -1393,7 +1443,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZW"
     },
     {
       "code": "WV",
@@ -1405,7 +1456,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "WV",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 digits, or 1–2 letters + 5–6 digits",
@@ -1422,7 +1473,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZW"
     },
     {
       "code": "WI",
@@ -1434,7 +1486,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "WI",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 13 digits",
@@ -1451,7 +1503,9 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZW",
+      "dlEncodingRule": "WI_SOUNDEX_DOB"
     },
     {
       "code": "WY",
@@ -1463,7 +1517,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "WY",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "9–10 digits",
@@ -1480,7 +1534,8 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes."
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "jurisdictionSubfilePrefix": "ZW"
     },
     {
       "code": "DC",
@@ -1492,7 +1547,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "DC",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 digits or 9 digits",
@@ -1509,7 +1564,8 @@
           ]
         }
       },
-      "notes": "NTSI format, spaces and hyphens removed."
+      "notes": "NTSI format, spaces and hyphens removed.",
+      "jurisdictionSubfilePrefix": "ZD"
     },
     {
       "code": "AS",
@@ -1521,7 +1577,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AS",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "4–8 digits (provisional until the territory publishes a tighter pattern)",
@@ -1538,7 +1594,8 @@
           ]
         }
       },
-      "notes": "Provisional numeric pattern. Replace it in this rules pack when American Samoa publishes a stricter customer-id format."
+      "notes": "Provisional numeric pattern. Replace it in this rules pack when American Samoa publishes a stricter customer-id format.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "GU",
@@ -1550,7 +1607,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "GU",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "6–10 digits (provisional until the territory publishes a tighter pattern)",
@@ -1567,7 +1624,8 @@
           ]
         }
       },
-      "notes": "Provisional numeric pattern for CDS to tighten."
+      "notes": "Provisional numeric pattern for CDS to tighten.",
+      "jurisdictionSubfilePrefix": "ZG"
     },
     {
       "code": "MP",
@@ -1579,7 +1637,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MP",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–9 digits (provisional until the territory publishes a tighter pattern)",
@@ -1596,7 +1654,8 @@
           ]
         }
       },
-      "notes": "AAMVA spells the territory incorrectly on the public IIN page. The code MP is the postal abbreviation."
+      "notes": "AAMVA spells the territory incorrectly on the public IIN page. The code MP is the postal abbreviation.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "PR",
@@ -1608,7 +1667,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "PR",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–9 digits (provisional until the territory publishes a tighter pattern)",
@@ -1625,7 +1684,8 @@
           ]
         }
       },
-      "notes": "Provisional numeric pattern for CDS to tighten."
+      "notes": "Provisional numeric pattern for CDS to tighten.",
+      "jurisdictionSubfilePrefix": "ZP"
     },
     {
       "code": "VI",
@@ -1637,7 +1697,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "VI",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "6–10 digits (provisional until the territory publishes a tighter pattern)",
@@ -1654,7 +1714,8 @@
           ]
         }
       },
-      "notes": "Provisional numeric pattern for CDS to tighten."
+      "notes": "Provisional numeric pattern for CDS to tighten.",
+      "jurisdictionSubfilePrefix": "ZV"
     },
     {
       "code": "US-DIP",
@@ -1669,7 +1730,7 @@
         "DOS"
       ],
       "aamvaAbbr": "US-DIP",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "6–12 letters or digits (diplomatic cards; provisional)",
@@ -1686,7 +1747,8 @@
           ]
         }
       },
-      "notes": "AAMVA assigns IIN 636027 with no postal abbreviation. Pattern is provisional."
+      "notes": "AAMVA assigns IIN 636027 with no postal abbreviation. Pattern is provisional.",
+      "jurisdictionSubfilePrefix": "ZU"
     },
     {
       "code": "AB",
@@ -1698,7 +1760,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "AB",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–9 digits (hyphenated 6-3 form is accepted after hyphen removal)",
@@ -1715,7 +1777,8 @@
           ]
         }
       },
-      "notes": "Microsoft Purview Canada driver's licence patterns, hyphen removed before the match."
+      "notes": "Microsoft Purview Canada driver's licence patterns, hyphen removed before the match.",
+      "jurisdictionSubfilePrefix": "ZA"
     },
     {
       "code": "BC",
@@ -1727,7 +1790,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "BC",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 digits",
@@ -1744,7 +1807,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZB"
     },
     {
       "code": "MB",
@@ -1756,7 +1820,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "MB",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "7 letters + 3 digits + 2 letters (hyphens optional on the card)",
@@ -1773,7 +1837,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "NB",
@@ -1785,7 +1850,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NB",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–7 digits",
@@ -1802,7 +1867,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NL",
@@ -1816,7 +1882,7 @@
         "NF"
       ],
       "aamvaAbbr": "NF",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 9 digits",
@@ -1833,7 +1899,8 @@
           ]
         }
       },
-      "notes": "AAMVA's public table still shows abbreviation NF. DAJ of NF or NL is accepted."
+      "notes": "AAMVA's public table still shows abbreviation NF. DAJ of NF or NL is accepted.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NS",
@@ -1845,7 +1912,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NS",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5 letters, a digit 0–3, a digit, a digit 0 or 1, then 6 digits",
@@ -1862,7 +1929,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "ON",
@@ -1874,7 +1942,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "ON",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 15-character Ontario licence shape (hyphen optional)",
@@ -1891,7 +1959,8 @@
           ]
         }
       },
-      "notes": "Shape follows the Microsoft Purview Ontario pattern: letter, 10 digits, a digit in 0/1/5/6, a digit, a digit in 0–3, and a final digit."
+      "notes": "Shape follows the Microsoft Purview Ontario pattern: letter, 10 digits, a digit in 0/1/5/6, a digit, a digit in 0–3, and a final digit.",
+      "jurisdictionSubfilePrefix": "ZO"
     },
     {
       "code": "PE",
@@ -1903,7 +1972,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "PE",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–6 digits",
@@ -1920,7 +1989,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZP"
     },
     {
       "code": "QC",
@@ -1932,7 +2002,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "QC",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1 letter + 12 digits",
@@ -1949,7 +2019,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZQ"
     },
     {
       "code": "SK",
@@ -1961,7 +2032,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "SK",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "8 digits",
@@ -1978,7 +2049,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZS"
     },
     {
       "code": "YT",
@@ -1990,7 +2062,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "YT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–6 digits",
@@ -2007,7 +2079,8 @@
           ]
         }
       },
-      "notes": "Publicly described as 1–6 digits. Tighten in this pack if Yukon publishes a fixed length."
+      "notes": "Publicly described as 1–6 digits. Tighten in this pack if Yukon publishes a fixed length.",
+      "jurisdictionSubfilePrefix": "ZY"
     },
     {
       "code": "NT",
@@ -2019,7 +2092,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "6 digits",
@@ -2036,7 +2109,8 @@
           ]
         }
       },
-      "notes": ""
+      "notes": "",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "NU",
@@ -2048,7 +2122,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NU",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–6 digits (published sources are sparse)",
@@ -2065,7 +2139,8 @@
           ]
         }
       },
-      "notes": "Provisional. Replace when Nunavut's current customer-id format is confirmed."
+      "notes": "Provisional. Replace when Nunavut's current customer-id format is confirmed.",
+      "jurisdictionSubfilePrefix": "ZN"
     },
     {
       "code": "CU",
@@ -2079,7 +2154,7 @@
         "COA"
       ],
       "aamvaAbbr": "CU",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–12 letters or digits (provisional state licence shape)",
@@ -2096,7 +2171,8 @@
           ]
         }
       },
-      "notes": "AAMVA lists IIN 636056 for Coahuila. The customer-id pattern is provisional so a bad barcode still has to clear length and charset checks. Replace it with the state pattern when CDS confirms one. Federal INE cards are covered by MX-INE, not this row."
+      "notes": "AAMVA lists IIN 636056 for Coahuila. The customer-id pattern is provisional so a bad barcode still has to clear length and charset checks. Replace it with the state pattern when CDS confirms one. Federal INE cards are covered by MX-INE, not this row.",
+      "jurisdictionSubfilePrefix": "ZC"
     },
     {
       "code": "HL",
@@ -2110,7 +2186,7 @@
         "HID"
       ],
       "aamvaAbbr": "HL",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–12 letters or digits (provisional state licence shape)",
@@ -2127,7 +2203,8 @@
           ]
         }
       },
-      "notes": "AAMVA lists IIN 636057 for Hidalgo. Pattern is provisional."
+      "notes": "AAMVA lists IIN 636057 for Hidalgo. Pattern is provisional.",
+      "jurisdictionSubfilePrefix": "ZH"
     },
     {
       "code": "MX-INE",
@@ -2140,7 +2217,7 @@
         "IFE"
       ],
       "aamvaAbbr": "MX-INE",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "CIC (9 digits), OCR (13 digits), or an 18-character CURP",
@@ -2158,7 +2235,8 @@
           ]
         }
       },
-      "notes": "Federal voter credential. Parsed from the barcode text record. There is no AAMVA IIN."
+      "notes": "Federal voter credential. Parsed from the barcode text record. There is no AAMVA IIN.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "MX-MAT",
@@ -2170,7 +2248,7 @@
         "MATRICULA"
       ],
       "aamvaAbbr": "MX-MAT",
-      "maxValidityYears": 8,
+      "maxValidityYears": 5,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "5–9 character MRZ document number",
@@ -2187,7 +2265,8 @@
           ]
         }
       },
-      "notes": "Consular ID cards that carry an ICAO TD1 MRZ. Check digits are enforced by the MRZ engine in addition to this shape."
+      "notes": "Consular ID cards that carry an ICAO TD1 MRZ. Check digits are enforced by the MRZ engine in addition to this shape.",
+      "jurisdictionSubfilePrefix": "ZM"
     },
     {
       "code": "US-MIL",
@@ -2201,7 +2280,7 @@
         "DOD"
       ],
       "aamvaAbbr": "US-MIL",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": false,
       "documentNumber": {
         "description": "10-digit EDIPI / DoD ID number",
@@ -2218,7 +2297,8 @@
           ]
         }
       },
-      "notes": "Barcode text is format-checked for age verification. Front-image capture is disabled. 18 U.S.C. § 701."
+      "notes": "Barcode text is format-checked for age verification. Front-image capture is disabled. 18 U.S.C. § 701.",
+      "jurisdictionSubfilePrefix": "ZU"
     },
     {
       "code": "ICAO",
@@ -2233,7 +2313,7 @@
         "PASSPORT"
       ],
       "aamvaAbbr": "ICAO",
-      "maxValidityYears": 8,
+      "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "Up to 9 character MRZ document number",
@@ -2251,59 +2331,75 @@
           ]
         }
       },
-      "notes": "TD1, TD2, and TD3. Check digits, ISO 3166-1 alpha-3 country codes, age, and expiration are enforced in the MRZ engine. This row is the coverage entry for passports and passport cards."
+      "notes": "TD1, TD2, and TD3. Check digits, ISO 3166-1 alpha-3 country codes, age, and expiration are enforced in the MRZ engine. This row is the coverage entry for passports and passport cards.",
+      "jurisdictionSubfilePrefix": "ZI"
     }
   ],
   "versionWindows": [
     {
+      "version": 0,
+      "minIssueYear": 1995,
+      "maxIssueYear": 2003
+    },
+    {
       "version": 1,
       "minIssueYear": 2000,
-      "maxIssueYear": 2005
+      "maxIssueYear": 2008
     },
     {
       "version": 2,
       "minIssueYear": 2003,
-      "maxIssueYear": 2008
+      "maxIssueYear": 2011
     },
     {
       "version": 3,
       "minIssueYear": 2005,
-      "maxIssueYear": 2010
+      "maxIssueYear": 2014
     },
     {
       "version": 4,
       "minIssueYear": 2009,
-      "maxIssueYear": 2012
+      "maxIssueYear": 2017
     },
     {
       "version": 5,
       "minIssueYear": 2010,
-      "maxIssueYear": 2013
+      "maxIssueYear": 2018
     },
     {
       "version": 6,
       "minIssueYear": 2011,
-      "maxIssueYear": 2014
+      "maxIssueYear": 2019
     },
     {
       "version": 7,
       "minIssueYear": 2012,
-      "maxIssueYear": 2016
+      "maxIssueYear": 2021
     },
     {
       "version": 8,
       "minIssueYear": 2013,
-      "maxIssueYear": 2018
+      "maxIssueYear": 2025
     },
     {
       "version": 9,
       "minIssueYear": 2016,
-      "maxIssueYear": 2022
+      "maxIssueYear": 2028
     },
     {
       "version": 10,
-      "minIssueYear": 2018,
-      "maxIssueYear": 2032
+      "minIssueYear": 2020,
+      "maxIssueYear": 2035
+    },
+    {
+      "version": 11,
+      "minIssueYear": 2025,
+      "maxIssueYear": 2036
+    },
+    {
+      "version": 12,
+      "minIssueYear": 2026,
+      "maxIssueYear": 2038
     }
   ],
   "signatures": [
@@ -2362,6 +2458,46 @@
       "severity": "warn",
       "target": "flags.excessivePadding",
       "pattern": "^yes$"
+    },
+    {
+      "id": "duplicate-element",
+      "title": "A data element is repeated with conflicting values",
+      "detail": "The same AAMVA element appears twice in one subfile with different values. That is a parser-differential tell. Compare the card and do not accept it if the repeated field is a date, name, or document number.",
+      "severity": "warn",
+      "target": "flags.duplicateElement",
+      "pattern": "^yes$"
+    },
+    {
+      "id": "placeholder-discriminator",
+      "title": "Document discriminator is a placeholder",
+      "detail": "DCF or the inventory control number is a placeholder such as a repeated digit, 123456, NONE, TEST, or SAMPLE. Generated barcodes often leave this field blank.",
+      "severity": "fail",
+      "target": "element.DCF",
+      "pattern": "^(?:0{4,}|1{6,}|9{6,}|123456|NONE|N/?A|TEST|SAMPLE)$"
+    },
+    {
+      "id": "placeholder-inventory",
+      "title": "Inventory control number is a placeholder",
+      "detail": "DCK is a placeholder such as a repeated digit, 123456, NONE, TEST, or SAMPLE.",
+      "severity": "fail",
+      "target": "element.DCK",
+      "pattern": "^(?:0{4,}|1{6,}|9{6,}|123456|NONE|N/?A|TEST|SAMPLE)$"
+    },
+    {
+      "id": "placeholder-last-name",
+      "title": "Name matches a test or specimen identity",
+      "detail": "The last name is DOE, MCLOVIN, SPECIMEN, TESTID, or TEST CARD. Treat the card as a test piece.",
+      "severity": "fail",
+      "target": "lastName",
+      "pattern": "^(?:DOE|MCLOVIN|SPECIMEN|TESTID|TEST\\s*CARD)$"
+    },
+    {
+      "id": "placeholder-first-name",
+      "title": "Given name matches a test or specimen identity",
+      "detail": "The first name is MCLOVIN, SPECIMEN, or TESTID. Treat the card as a test piece.",
+      "severity": "fail",
+      "target": "firstName",
+      "pattern": "^(?:MCLOVIN|SPECIMEN|TESTID)$"
     }
   ]
 }

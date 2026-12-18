@@ -1,3 +1,5 @@
+export type DlEncodingRule = "IL_SOUNDEX_DOB" | "WI_SOUNDEX_DOB" | "FL_LEGACY_PRE_2024_07_31" | "MD_MI_SOUNDEX_SOFT";
+
 export interface JurisdictionRule {
   code: string;
   name: string;
@@ -8,6 +10,8 @@ export interface JurisdictionRule {
   aamvaAbbr: string;
   maxValidityYears: number;
   frontPhotoAllowed: boolean;
+  jurisdictionSubfilePrefix?: string;
+  dlEncodingRule?: DlEncodingRule;
   documentNumber: {
     description: string;
     patterns: string[];
@@ -185,7 +189,25 @@ function sanitizeJurisdiction(raw: unknown, errors: string[], index: number): Ju
       examples: { valid, invalid },
     },
     notes: typeof row.notes === "string" ? row.notes.slice(0, 2000) : "",
+    ...optionalJurisdictionFields(row, code, errors),
   };
+}
+
+const ENCODING_RULES = new Set(["IL_SOUNDEX_DOB", "WI_SOUNDEX_DOB", "FL_LEGACY_PRE_2024_07_31", "MD_MI_SOUNDEX_SOFT"]);
+
+function optionalJurisdictionFields(row: Record<string, unknown>, code: string, errors: string[]): Pick<JurisdictionRule, "jurisdictionSubfilePrefix" | "dlEncodingRule"> {
+  const extra: Pick<JurisdictionRule, "jurisdictionSubfilePrefix" | "dlEncodingRule"> = {};
+  if (row.jurisdictionSubfilePrefix != null && row.jurisdictionSubfilePrefix !== "") {
+    const prefix = asString(row.jurisdictionSubfilePrefix, 2);
+    if (!prefix || !/^Z[A-Z]$/.test(prefix)) errors.push(`${code} jurisdictionSubfilePrefix must look like ZN`);
+    else extra.jurisdictionSubfilePrefix = prefix;
+  }
+  if (row.dlEncodingRule != null && row.dlEncodingRule !== "") {
+    const rule = asString(row.dlEncodingRule, 40);
+    if (!rule || !ENCODING_RULES.has(rule)) errors.push(`${code} has an unknown dlEncodingRule`);
+    else extra.dlEncodingRule = rule as JurisdictionRule["dlEncodingRule"];
+  }
+  return extra;
 }
 
 export function assembleRulesPack(input: {
@@ -237,7 +259,7 @@ export function assembleRulesPack(input: {
       versionWindows.push({ version: row.version, minIssueYear: row.minIssueYear, maxIssueYear: row.maxIssueYear });
     }
   }
-  for (let versionNumber = 1; versionNumber <= 10; versionNumber += 1) {
+  for (let versionNumber = 0; versionNumber <= 12; versionNumber += 1) {
     if (!versionWindows.some((window) => window.version === versionNumber)) errors.push(`Missing AAMVA version window ${versionNumber}`);
   }
   const signatures: CounterfeitSignature[] = [];

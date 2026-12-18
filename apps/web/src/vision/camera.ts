@@ -47,7 +47,9 @@ export async function openRearCamera(): Promise<MediaStream> {
   let last: unknown;
   for (const constraints of attempts) {
     try {
-      return await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      await preferContinuousFocus(stream);
+      return stream;
     } catch (error) {
       last = error;
       const name = errorName(error);
@@ -66,6 +68,34 @@ export async function attachStream(video: HTMLVideoElement, stream: MediaStream)
   video.setAttribute("webkit-playsinline", "true");
   video.srcObject = stream;
   await video.play();
+}
+
+export async function preferContinuousFocus(stream: MediaStream): Promise<void> {
+  const track = stream.getVideoTracks()[0];
+  const capabilities = track?.getCapabilities?.() as { focusMode?: string[] } | undefined;
+  if (!capabilities?.focusMode?.includes("continuous")) return;
+  try {
+    await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] });
+  } catch {
+    // The camera opened. Continuous focus is optional.
+  }
+}
+
+export function torchAvailable(stream: MediaStream | null): boolean {
+  const track = stream?.getVideoTracks()[0];
+  const capabilities = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+  return capabilities?.torch === true;
+}
+
+export async function setCameraTorch(stream: MediaStream | null, enabled: boolean): Promise<boolean> {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return false;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: enabled } as MediaTrackConstraintSet] });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function stopStream(video: HTMLVideoElement | null): void {

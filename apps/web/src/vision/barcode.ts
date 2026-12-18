@@ -3,7 +3,7 @@ import { VISION } from "./paths.js";
 import { payloadFromRead } from "./text.js";
 
 const readerOptions: ReaderOptions = {
-  formats: ["PDF417", "QRCode", "DataMatrix", "Aztec", "Code128"],
+  formats: ["PDF417", "QRCode", "DataMatrix", "Aztec", "Code128", "Code39"],
   tryHarder: true,
   tryRotate: true,
   tryInvert: true,

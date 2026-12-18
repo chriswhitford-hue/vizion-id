@@ -7,6 +7,7 @@ import {
   buildTd3,
   getDefaultRules,
   parseAamva,
+  verifyDocument,
   todayIso,
   type StandardLicenseInput,
 } from "@cds/id-verify-core";
@@ -463,5 +464,35 @@ describe("Intellicheck HTTP", () => {
     expect(dumped).not.toContain("<ProcessDataResult>");
     expect(dumped).not.toContain("@");
     expect(ctx.audit).toHaveLength(0);
+  });
+
+  it("keeps Jane Q Sample processable and maps new fraud signals without blocking a mailing-address review", () => {
+    useKeys(API_KEY);
+    const verified = verifyDocument({ payload: decodeBase64Utf8(MATT_B64) ?? "", asOf: AS_OF });
+    const failed = verified.checks.filter((item) => item.status === "fail").map((item) => item.id);
+    expect(failed.length).toBeGreaterThan(0);
+    expect(failed.every((id) => id.startsWith("signature:"))).toBe(true);
+    expect(verified.checks.find((item) => item.id === "underage-until")).toBeUndefined();
+    expect(verified.checks.find((item) => item.id === "duplicate-critical")).toBeUndefined();
+    expect(verified.checks.find((item) => item.id === "card-revision")?.status).not.toBe("fail");
+    expect(verified.checks.find((item) => item.id === "iin-jurisdiction")?.status).toBe("pass");
+
+    const mailing = scan(license({ jurisdiction: "VA", jurisdictionSubfileType: "ZN", city: "NORFOLK", postal: "23510" }));
+    expect(textOf(mailing.body, "ProcessResult")).toBe("DocumentProcessOK");
+    expect(textOf(mailing.body, "TestCard")).toBe("false");
+    expect(textOf(mailing.body, "ExtendedResultCode")).toBe("WARN_IIN_DAJ_DIFFER");
+    expect(textOf(mailing.body, "Age")).toBe("36");
+    expect(textOf(mailing.body, "FirstName")).toBe("JANE");
+
+    const tampered = scan(license({ extraElements: [["DDJ", "04022010"]] }));
+    expect(textOf(tampered.body, "ProcessResult")).toBe("DocumentProcessUnknown");
+    expect(textOf(tampered.body, "ExtendedResultCode")).toBe("COUNTERFEIT_DDJ_MISMATCH");
+    expect(textOf(tampered.body, "Age")).toBe("0");
+    expect(textOf(tampered.body, "UniqueID")).toBe("0");
+    expect(tampered.body).not.toContain("<FirstName>");
+
+    const doe = scan(license({ firstName: "JOHN", lastName: "DOE" }));
+    expect(textOf(doe.body, "ProcessResult")).toBe("DocumentProcessOK");
+    expect(textOf(doe.body, "TestCard")).toBe("true");
   });
 });

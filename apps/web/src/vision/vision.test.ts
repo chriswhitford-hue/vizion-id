@@ -122,6 +122,8 @@ describe("on-device vision helpers", () => {
 
     const washed = new GuideTracker().push(licenseCard(320, 180, "washed"));
     expect(washed.textClear).toBe(false);
+    expect(washed.glare).toBeGreaterThan(0.12);
+    expect(washed.hint).toBe(FRONT_HINT.glare);
     expect(washed.tone).toBe("grey");
 
     const moving = new GuideTracker();

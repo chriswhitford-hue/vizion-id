@@ -1,3 +1,5 @@
+import { isMilitaryPayload } from "@cds/id-verify-core";
+
 const MRZ_LINE = /^[A-Z0-9<]{28,44}$/;
 
 export function bytesToLatin1(bytes: Uint8Array): string {
@@ -18,8 +20,7 @@ export function payloadFromRead(result: { text?: string; bytes?: Uint8Array }): 
 }
 
 export function looksLikeMilitary(payload: string): boolean {
-  const text = payload.replace(/^\uFEFF/, "").replace(/^\s+/, "");
-  return text.startsWith("USMIL") || text.startsWith("MIL^");
+  return isMilitaryPayload(payload.replace(/^\uFEFF/, ""));
 }
 
 export function extractMrz(raw: string): string | null {

@@ -8,6 +8,7 @@ import {
   parseMilitary,
   parseMrz,
   todayIso,
+  verifyDocument,
   type BackIdentity,
 } from "@cds/id-verify-core";
 import { digestEqual } from "./auth.js";
@@ -154,13 +155,13 @@ function plain(status: number, body: string): IntellicheckOutput {
   return { status, contentType: "text/plain; charset=utf-8", body };
 }
 
-function shortResult(processResult: "DocumentProcessBadRead" | "DocumentProcessUnknown"): IntellicheckOutput {
+function shortResult(processResult: "DocumentProcessBadRead" | "DocumentProcessUnknown", extended = ""): IntellicheckOutput {
   return {
     status: 200,
     contentType: XML_TYPE,
     body: envelope([
       ["ProcessResult", processResult],
-      ["ExtendedResultCode", ""],
+      ["ExtendedResultCode", extended],
       ["Age", "0"],
       ["UniqueID", "0"],
       ["TestCard", "false"],
@@ -278,6 +279,7 @@ interface OkDocument {
   postalRaw: string;
   genderRaw: string | undefined;
   ssn: string;
+  extended?: string;
 }
 
 function okResponse(document: OkDocument, asOf: string): IntellicheckOutput {
@@ -290,7 +292,7 @@ function okResponse(document: OkDocument, asOf: string): IntellicheckOutput {
     contentType: XML_TYPE,
     body: envelope([
       ["ProcessResult", "DocumentProcessOK"],
-      ["ExtendedResultCode", ""],
+      ["ExtendedResultCode", document.extended ?? ""],
       ["Age", wholeAge(document.identity.dateOfBirth, asOf)],
       ["UniqueID", "0"],
       ["TestCard", document.testCard ? "true" : "false"],
@@ -362,6 +364,33 @@ function mostlyPrintable(value: string): boolean {
   return printable / value.length >= 0.9;
 }
 
+function fraudSignal(payload: string, asOf: string): { hard: string | null; soft: string; testIdentity: boolean } {
+  const result = verifyDocument({ payload, asOf });
+  const failed = (id: string) => result.checks.some((item) => item.id === id && item.status === "fail");
+  const warned = (id: string) => result.checks.some((item) => item.id === id && item.status === "warn");
+  const testIdentity = failed("signature:placeholder-last-name") || failed("signature:placeholder-first-name");
+  const underage = result.checks.find((item) => item.id === "underage-until" && item.status === "fail");
+  if (underage) {
+    const detail = underage.detail;
+    const code = detail.includes("DDH") ? "COUNTERFEIT_DDH_MISMATCH" : detail.includes("DDI") && !detail.includes("DDJ") ? "COUNTERFEIT_DDI_MISMATCH" : "COUNTERFEIT_DDJ_MISMATCH";
+    return { hard: code, soft: "", testIdentity };
+  }
+  if (failed("duplicate-critical")) return { hard: "COUNTERFEIT_DUPLICATE_ELEMENT", soft: "", testIdentity };
+  if (failed("card-revision")) return { hard: "COUNTERFEIT_REVISION_DATE", soft: "", testIdentity };
+  if (failed("dl-encoding")) return { hard: "COUNTERFEIT_DL_ENCODING", soft: "", testIdentity };
+  if (failed("subfile-integrity")) return { hard: "COUNTERFEIT_SUBFILE_INTEGRITY", soft: "", testIdentity };
+  if (failed("counterfeit-escalation")) return { hard: "COUNTERFEIT_MULTIPLE", soft: "", testIdentity };
+  const soft = warned("iin-jurisdiction") ? "WARN_IIN_DAJ_DIFFER"
+    : warned("subfile-prefix") ? "WARN_SUBFILE_PREFIX"
+    : warned("mandatory-aamva") ? "WARN_MISSING_ELEMENT"
+    : warned("dl-encoding") ? "WARN_SOUNDEX"
+    : warned("date-order") ? "WARN_DATE_ORDER"
+    : failed("date-order") ? "DATE_ORDER_CONTRADICTION"
+    : warned("card-revision") ? "WARN_CARD_REVISION"
+    : "";
+  return { hard: null, soft, testIdentity };
+}
+
 function documentFromScan(payload: string, asOf: string): IntellicheckOutput {
   if (!payload.trim()) return shortResult("DocumentProcessBadRead");
   const aamva = parseAamva(payload);
@@ -369,9 +398,13 @@ function documentFromScan(payload: string, asOf: string): IntellicheckOutput {
     const identified = Boolean(aamva.fields.lastName || aamva.fields.firstName || aamva.fields.documentNumber || aamva.fields.dateOfBirth);
     if (!identified || aamva.structuralIssues.includes("header-truncated")) return shortResult("DocumentProcessBadRead");
     const groups = [aamva.elements, ...Object.values(aamva.jurisdictionSubfiles)];
+    const signal = fraudSignal(payload, asOf);
+    const testCard = (aamva.iin != null && AAMVA_TEST_IINS.has(aamva.iin)) || explicitTestCard(groups) || signal.testIdentity;
+    if (signal.hard && !testCard) return shortResult("DocumentProcessUnknown", signal.hard);
     return okResponse({
       mediaType: "Barcode",
-      testCard: (aamva.iin != null && AAMVA_TEST_IINS.has(aamva.iin)) || explicitTestCard(groups),
+      testCard,
+      extended: testCard ? "" : signal.soft,
       identity: aamva.fields,
       elements: aamva.elements,
       iin: aamva.iin,

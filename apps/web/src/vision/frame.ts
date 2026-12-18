@@ -19,6 +19,7 @@ const STEADY_FRAMES = 2;
 export const FRONT_HINT = {
   edges: "Align all 4 edges in frame",
   text: "Hold steady — focusing text",
+  glare: "Tilt card slightly to reduce glare",
   capture: "Capturing…",
 } as const;
 
@@ -48,6 +49,7 @@ export interface GuideDecision {
   edges: boolean;
   textClear: boolean;
   still: boolean;
+  glare: number;
   hint: string;
 }
 
@@ -125,6 +127,64 @@ function interiorScores(image: PixelImage, box: GuideBox): { brightness: number;
 const COLS = 24;
 const ROWS = 16;
 
+export function glareRatio(image: PixelImage, box: GuideBox): number {
+  let hot = 0;
+  let count = 0;
+  const step = 4;
+  for (let y = box.y; y < box.y + box.height; y += step) {
+    for (let x = box.x; x < box.x + box.width; x += step) {
+      count += 1;
+      if (lumaAt(image, x, y) > 245) hot += 1;
+    }
+  }
+  return count ? hot / count : 0;
+}
+
+export function prepareFrontPixels(image: PixelImage): PixelImage {
+  const box = guideRect(image.width, image.height);
+  const marginX = Math.round(box.width * 0.04);
+  const marginY = Math.round(box.height * 0.04);
+  const x0 = Math.max(0, box.x - marginX);
+  const y0 = Math.max(0, box.y - marginY);
+  const x1 = Math.min(image.width, box.x + box.width + marginX);
+  const y1 = Math.min(image.height, box.y + box.height + marginY);
+  const width = Math.max(1, x1 - x0);
+  const height = Math.max(1, y1 - y0);
+  const gray = new Uint8Array(width * height);
+  let min = 255;
+  let max = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const value = Math.max(0, Math.min(255, Math.round(lumaAt(image, x0 + x, y0 + y))));
+      gray[y * width + x] = value;
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+  }
+  const span = Math.max(1, max - min);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const center = gray[y * width + x] ?? 0;
+      const blur = (
+        (gray[Math.max(0, y - 1) * width + x] ?? center)
+        + (gray[Math.min(height - 1, y + 1) * width + x] ?? center)
+        + (gray[y * width + Math.max(0, x - 1)] ?? center)
+        + (gray[y * width + Math.min(width - 1, x + 1)] ?? center)
+      ) / 4;
+      const stretched = ((center - min) * 255) / span;
+      const around = ((blur - min) * 255) / span;
+      const sharp = Math.max(0, Math.min(255, Math.round(stretched + 0.6 * (stretched - around))));
+      const index = (y * width + x) * 4;
+      data[index] = sharp;
+      data[index + 1] = sharp;
+      data[index + 2] = sharp;
+      data[index + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
 export class GuideTracker {
   private sample: Uint8Array | null = null;
   private steadyCount = 0;
@@ -139,6 +199,7 @@ export class GuideTracker {
     const sides = (["top", "bottom", "left", "right"] as const).map((side) => sideStrength(image, box, side));
     const edges = sides.every((score) => score >= EDGE_MIN);
     const interior = interiorScores(image, box);
+    const glare = glareRatio(image, box);
     const textClear = interior.sharpness >= TEXT_MIN && interior.brightness >= 48 && interior.brightness <= 235;
     const sample = new Uint8Array(COLS * ROWS);
     for (let row = 0; row < ROWS; row += 1) {
@@ -155,11 +216,12 @@ export class GuideTracker {
       motion = diff / sample.length;
     }
     const still = this.sample === null || motion <= 8;
-    const held = edges && textClear && still;
+    const glaring = glare > 0.12;
+    const held = edges && textClear && still && !glaring;
     this.sample = sample;
     this.steadyCount = held ? this.steadyCount + 1 : 0;
     const tone = this.steadyCount >= STEADY_FRAMES ? "green" : "grey";
-    const hint = tone === "green" ? FRONT_HINT.capture : edges ? FRONT_HINT.text : FRONT_HINT.edges;
+    const hint = tone === "green" ? FRONT_HINT.capture : !edges ? FRONT_HINT.edges : glaring ? FRONT_HINT.glare : FRONT_HINT.text;
     return {
       tone,
       steady: this.steadyCount,
@@ -168,6 +230,7 @@ export class GuideTracker {
       edges,
       textClear,
       still,
+      glare,
       hint,
     };
   }

@@ -54,5 +54,45 @@
     "severity": "warn",
     "target": "flags.excessivePadding",
     "pattern": "^yes$"
+  },
+  {
+    "id": "duplicate-element",
+    "title": "A data element is repeated with conflicting values",
+    "detail": "The same AAMVA element appears twice in one subfile with different values. That is a parser-differential tell. Compare the card and do not accept it if the repeated field is a date, name, or document number.",
+    "severity": "warn",
+    "target": "flags.duplicateElement",
+    "pattern": "^yes$"
+  },
+  {
+    "id": "placeholder-discriminator",
+    "title": "Document discriminator is a placeholder",
+    "detail": "DCF or the inventory control number is a placeholder such as a repeated digit, 123456, NONE, TEST, or SAMPLE. Generated barcodes often leave this field blank.",
+    "severity": "fail",
+    "target": "element.DCF",
+    "pattern": "^(?:0{4,}|1{6,}|9{6,}|123456|NONE|N/?A|TEST|SAMPLE)$"
+  },
+  {
+    "id": "placeholder-inventory",
+    "title": "Inventory control number is a placeholder",
+    "detail": "DCK is a placeholder such as a repeated digit, 123456, NONE, TEST, or SAMPLE.",
+    "severity": "fail",
+    "target": "element.DCK",
+    "pattern": "^(?:0{4,}|1{6,}|9{6,}|123456|NONE|N/?A|TEST|SAMPLE)$"
+  },
+  {
+    "id": "placeholder-last-name",
+    "title": "Name matches a test or specimen identity",
+    "detail": "The last name is DOE, MCLOVIN, SPECIMEN, TESTID, or TEST CARD. Treat the card as a test piece.",
+    "severity": "fail",
+    "target": "lastName",
+    "pattern": "^(?:DOE|MCLOVIN|SPECIMEN|TESTID|TEST\\s*CARD)$"
+  },
+  {
+    "id": "placeholder-first-name",
+    "title": "Given name matches a test or specimen identity",
+    "detail": "The first name is MCLOVIN, SPECIMEN, or TESTID. Treat the card as a test piece.",
+    "severity": "fail",
+    "target": "firstName",
+    "pattern": "^(?:MCLOVIN|SPECIMEN|TESTID)$"
   }
 ]

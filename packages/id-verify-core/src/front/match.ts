@@ -52,15 +52,51 @@ function check(partial: Check): Check {
   return partial;
 }
 
-function compareNames(left: string, right: string, allowInitial: boolean): "equal" | "ocr" | "mismatch" {
+function levenshtein(left: string, right: string): number {
+  if (left === right) return 0;
+  const gap = Math.abs(left.length - right.length);
+  if (gap > 2) return gap;
+  const rows = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    let previous = rows[0] ?? 0;
+    rows[0] = i;
+    for (let j = 1; j <= right.length; j += 1) {
+      const current = rows[j] ?? 0;
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      rows[j] = Math.min((rows[j] ?? 0) + 1, (rows[j - 1] ?? 0) + 1, previous + cost);
+      previous = current;
+    }
+  }
+  return rows[right.length] ?? gap;
+}
+
+export interface NameTruncation {
+  lastName?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+}
+
+function truncatedPrefix(left: string, right: string, flag: string | null | undefined): boolean {
+  if ((flag ?? "").trim().toUpperCase() !== "T") return false;
+  const a = normalizePersonName(left);
+  const b = normalizePersonName(right);
+  if (a.length < 2 || b.length < 2) return false;
+  return a.startsWith(b) || b.startsWith(a);
+}
+
+function compareNames(left: string, right: string, allowInitial: boolean, truncated = false): "equal" | "ocr" | "edit" | "mismatch" {
   const a = normalizePersonName(left);
   const b = normalizePersonName(right);
   if (a === b) return "equal";
+  if (truncated && (a.startsWith(b) || b.startsWith(a)) && a.length >= 2 && b.length >= 2) return "equal";
   if (allowInitial && a && b && (a.length === 1 || b.length === 1) && a[0] === b[0]) return "equal";
-  return classifyDiff(a, b);
+  const classified = classifyDiff(a, b);
+  if (classified !== "mismatch") return classified;
+  if (a.length >= 5 && b.length >= 5 && levenshtein(a, b) === 1) return "edit";
+  return "mismatch";
 }
 
-export function matchFrontToBack(back: BackIdentity, front: FrontFields, rules: RulesPack): Check[] {
+export function matchFrontToBack(back: BackIdentity, front: FrontFields, rules: RulesPack, truncation?: NameTruncation): Check[] {
   const checks: Check[] = [];
   const add = (id: string, title: string, status: Check["status"], severity: Check["severity"], detail: string, critical = false) => {
     checks.push(check({
@@ -76,23 +112,25 @@ export function matchFrontToBack(back: BackIdentity, front: FrontFields, rules: 
   };
 
   if (front.firstName) {
-    const outcome = compareNames(back.firstName, front.firstName, false);
+    const outcome = compareNames(back.firstName, front.firstName, false, truncatedPrefix(back.firstName, front.firstName, truncation?.firstName));
     if (outcome === "equal") add("front-first-name", "Front first name", "pass", "info", "First name matches the barcode after case and punctuation normalization.");
-    else if (outcome === "ocr") add("front-first-name", "Front first name", "warn", "minor", "First name matches aside from characters that are easy to confuse in print or OCR, such as 0 and O.");
+    else if (outcome === "ocr" || outcome === "edit") add("front-first-name", "Front first name", "warn", "minor", "First name matches aside from one character that OCR often drops or confuses. Compare the printed name.");
     else add("front-first-name", "Front first name", "warn", "major", "First name on the front does not match the barcode. Compare the card visually.");
   }
 
   if (front.middleName && back.middleName) {
-    const outcome = compareNames(back.middleName, front.middleName, true);
+    const outcome = compareNames(back.middleName, front.middleName, true, truncatedPrefix(back.middleName, front.middleName, truncation?.middleName));
     if (outcome === "equal") add("front-middle-name", "Front middle name", "pass", "info", "Middle name or initial matches the barcode.");
-    else if (outcome === "ocr") add("front-middle-name", "Front middle name", "warn", "minor", "Middle name matches aside from OCR look-alike characters.");
+    else if (outcome === "ocr" || outcome === "edit") add("front-middle-name", "Front middle name", "warn", "minor", "Middle name matches aside from OCR look-alike characters.");
     else add("front-middle-name", "Front middle name", "warn", "minor", "Middle name on the front does not match the barcode.");
   }
 
   if (front.lastName) {
-    const outcome = compareNames(back.lastName, front.lastName, false);
+    const outcome = compareNames(back.lastName, front.lastName, false, truncatedPrefix(back.lastName, front.lastName, truncation?.lastName));
     if (outcome === "equal") add("front-last-name", "Front last name", "pass", "info", "Last name matches the barcode.");
     else if (outcome === "ocr") add("front-last-name", "Front last name", "warn", "major", "Last name matches aside from OCR look-alike characters. Compare the printed name before accepting the card.");
+    else if (outcome === "edit") add("front-last-name", "Front last name", "warn", "minor", "Last name differs by one character, which is consistent with an OCR drop or look-alike. Compare the printed name.");
+    else if (normalizePersonName(back.lastName).length >= 5 && normalizePersonName(front.lastName).length >= 5) add("front-last-name", "Front last name", "warn", "major", "Last name on the front does not match the barcode. Compare both sides visually before accepting the card.");
     else add("front-last-name", "Front last name", "fail", "critical", "Last name on the front does not match the barcode. Hold the sale for a manager and compare both sides. This is a review flag, not an accusation.");
   }
 

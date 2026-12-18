@@ -11,6 +11,34 @@ const EYES: Record<string, string> = {
   UNK: "UNKNOWN", UNKNOWN: "UNKNOWN",
 };
 
+const HAIR = new Set([
+  "BAL", "BLK", "BLN", "BRO", "GRY", "RED", "SDY", "WHI", "UNK",
+  "BALD", "BLACK", "BLOND", "BLONDE", "BROWN", "GRAY", "GREY", "AUBURN", "SANDY", "WHITE", "UNKNOWN",
+]);
+
+export function isSentinel(raw: string | null | undefined): boolean {
+  if (!raw || !raw.trim()) return true;
+  return /^(?:none|unavl)$/i.test(raw.trim());
+}
+
+export function hairColorStatus(raw: string | null | undefined): "absent" | "known" | "unknown" {
+  if (isSentinel(raw)) return "absent";
+  const key = (raw ?? "").toUpperCase().replace(/[^A-Z]/g, "");
+  return HAIR.has(key) ? "known" : "unknown";
+}
+
+export function weightPounds(poundsRaw: string | null | undefined, kilogramsRaw: string | null | undefined): number | null {
+  if (!isSentinel(poundsRaw)) {
+    const match = (poundsRaw ?? "").trim().match(/\d{1,4}/);
+    if (match) return Number(match[0]);
+  }
+  if (!isSentinel(kilogramsRaw)) {
+    const match = (kilogramsRaw ?? "").trim().match(/\d{1,3}/);
+    if (match) return Math.round(Number(match[0]) / 0.45359237);
+  }
+  return null;
+}
+
 export function canonicalEye(raw: string | null | undefined): string | null {
   if (!raw || !raw.trim()) return null;
   const key = raw.toUpperCase().replace(/[^A-Z]/g, "");

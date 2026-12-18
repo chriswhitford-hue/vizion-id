@@ -50,7 +50,10 @@ function extractElements(segment: string, skipType?: string): { elements: Record
     const raw = segment.slice(index, end);
     if (/^\s{8,}/.test(raw) || /\s{12,}$/.test(raw)) flags.excessivePadding = "yes";
     const value = raw.trim();
-    if (elements[id] && elements[id] !== value) flags.duplicateElement = "yes";
+    if (elements[id] && elements[id] !== value) {
+      flags.duplicateElement = "yes";
+      if (id === "DBB" || id === "DBA" || id === "DAQ" || id === "DCS") flags.duplicateCriticalElement = "yes";
+    }
     elements[id] = value;
     index = end < segment.length ? end + 1 : end;
   }

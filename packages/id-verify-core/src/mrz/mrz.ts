@@ -126,6 +126,40 @@ export interface MrzParse {
   checksRun: number;
   documentType: string;
   documentTypeLabel: string;
+  ocrRepaired?: boolean;
+}
+
+const NUMERIC_OCR: Record<string, string> = { O: "0", I: "1", L: "1", S: "5", B: "8", Z: "2", G: "6" };
+const ALPHA_OCR: Record<string, string> = { "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z" };
+
+function repairSpan(chars: string[], start: number, end: number, map: Record<string, string>): void {
+  for (let index = start; index < end && index < chars.length; index += 1) {
+    const next = map[chars[index] ?? ""];
+    if (next) chars[index] = next;
+  }
+}
+
+function repairLine(line: string, numeric: Array<[number, number]>, alpha: Array<[number, number]>): string {
+  const chars = line.split("");
+  for (const [start, end] of numeric) repairSpan(chars, start, end, NUMERIC_OCR);
+  for (const [start, end] of alpha) repairSpan(chars, start, end, ALPHA_OCR);
+  return chars.join("");
+}
+
+function repairMrzLines(lines: string[]): string | null {
+  const format = lines[0]?.length === 44 ? "TD3" : lines[0]?.length === 36 ? "TD2" : "TD1";
+  const repaired = lines.map((line, index) => {
+    if (format === "TD3" && index === 0) return repairLine(line, [], [[2, 5], [5, 44]]);
+    if (format === "TD3" && index === 1) return repairLine(line, [[9, 10], [13, 20], [21, 28], [42, 44]], [[10, 13], [20, 21]]);
+    if (format === "TD2" && index === 0) return repairLine(line, [], [[2, 5], [5, 36]]);
+    if (format === "TD2" && index === 1) return repairLine(line, [[9, 10], [13, 20], [21, 28], [35, 36]], [[10, 13], [20, 21]]);
+    if (format === "TD1" && index === 0) return repairLine(line, [[14, 15]], [[2, 5]]);
+    if (format === "TD1" && index === 1) return repairLine(line, [[0, 7], [8, 15], [29, 30]], [[7, 8], [15, 18]]);
+    if (format === "TD1" && index === 2) return repairLine(line, [], [[0, 30]]);
+    return line;
+  });
+  const next = repaired.join("\n");
+  return next === lines.join("\n") ? null : next;
 }
 
 function parseName(field: string): { first: string; middle: string; last: string } {
@@ -138,6 +172,17 @@ function parseName(field: string): { first: string; middle: string; last: string
 }
 
 export function parseMrz(payload: string, asOf: string): MrzParse | null {
+  const first = parseMrzOnce(payload, asOf);
+  if (!first || first.checkFailures.length === 0) return first;
+  const lines = splitMrz(payload);
+  const repaired = lines ? repairMrzLines(lines) : null;
+  if (!repaired) return first;
+  const second = parseMrzOnce(repaired, asOf);
+  if (!second || second.checkFailures.length > 0) return first;
+  return { ...second, ocrRepaired: true };
+}
+
+function parseMrzOnce(payload: string, asOf: string): MrzParse | null {
   const lines = splitMrz(payload);
   if (!lines) return null;
   const asOfYear = Number(asOf.slice(0, 4));
@@ -239,5 +284,5 @@ export function parseMrz(payload: string, asOf: string): MrzParse | null {
     eyeColor: null,
     eyeRaw: null,
   });
-  return { format, documentCode, issuingState: issuer, nationality: nation, fields, checkFailures: failures, checksRun, documentType, documentTypeLabel };
+  return { format, documentCode, issuingState: issuer, nationality: nation, fields, checkFailures: failures, checksRun, documentType, documentTypeLabel, ocrRepaired: false };
 }

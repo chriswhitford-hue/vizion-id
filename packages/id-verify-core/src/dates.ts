@@ -6,18 +6,34 @@ export function isoDate(year: number, month: number, day: number): string | null
 }
 
 export function parseAamvaDate(raw: string | undefined | null): string | null {
-  if (!raw) return null;
+  return parseAamvaDateDetailed(raw).iso;
+}
+
+export type AamvaDateOrder = "MMDDCCYY" | "CCYYMMDD";
+
+export function parseAamvaDateDetailed(raw: string | undefined | null, expected?: AamvaDateOrder): { iso: string | null; formatMismatch: boolean } {
+  if (!raw) return { iso: null, formatMismatch: false };
   const digits = raw.trim();
-  if (!/^\d{8}$/.test(digits)) return null;
-  const monthFirst = Number(digits.slice(0, 2));
-  const dayFirst = Number(digits.slice(2, 4));
-  const yearLast = Number(digits.slice(4));
-  const asMonthDay = isoDate(yearLast, monthFirst, dayFirst);
-  if (asMonthDay) return asMonthDay;
-  const yearFirst = Number(digits.slice(0, 4));
-  const monthSecond = Number(digits.slice(4, 6));
-  const daySecond = Number(digits.slice(6));
-  return isoDate(yearFirst, monthSecond, daySecond);
+  if (!/^\d{8}$/.test(digits)) return { iso: null, formatMismatch: false };
+  const monthDay = isoDate(Number(digits.slice(4)), Number(digits.slice(0, 2)), Number(digits.slice(2, 4)));
+  const yearMonth = isoDate(Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6)));
+  if (!expected) return { iso: monthDay ?? yearMonth, formatMismatch: false };
+  const preferred = expected === "MMDDCCYY" ? monthDay : yearMonth;
+  const opposite = expected === "MMDDCCYY" ? yearMonth : monthDay;
+  if (preferred) return { iso: preferred, formatMismatch: false };
+  if (opposite) return { iso: opposite, formatMismatch: true };
+  return { iso: null, formatMismatch: false };
+}
+
+export function addYearsIso(iso: string, years: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  const target = year + years;
+  return isoDate(target, month, day) ?? (month === 2 && day === 29 ? isoDate(target, 2, 28) : null) ?? iso;
+}
+
+export function daysBetween(earlier: string, later: string): number {
+  const ms = Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`);
+  return Math.round(ms / 86400000);
 }
 
 export function formatAamvaDate(iso: string, format: "MMDDCCYY" | "CCYYMMDD" = "MMDDCCYY"): string {

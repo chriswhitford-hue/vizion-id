@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { prepareBarcodeReader, readBarcode } from "./vision/barcode.js";
-import { attachStream, cameraErrorMessage, openRearCamera, stopStream } from "./vision/camera.js";
-import { decodeBackBlob, readFrontBlob } from "./vision/decode.js";
+import { attachStream, cameraErrorMessage, openRearCamera, setCameraTorch, stopStream, torchAvailable } from "./vision/camera.js";
+import { decodeBackBlob, frontOcrImage, readFrontBlob } from "./vision/decode.js";
 import { FRONT_HINT, GuideTracker } from "./vision/frame.js";
 import { frameFromVideo } from "./vision/image.js";
 import { loadOcrWorker, recognizeText } from "./vision/ocr.js";
@@ -38,6 +38,9 @@ export function MobileScan({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchReady, setTorchReady] = useState(false);
+  const streamRef = useRef<MediaStream | null>(null);
   const toneRef = useRef(tone);
   const hintRef = useRef(frontHint);
   const onRescanRef = useRef(onRescan);
@@ -110,6 +113,9 @@ export function MobileScan({
         }
         await attachStream(video, stream);
         if (stopped) return;
+        streamRef.current = stream;
+        setTorchReady(torchAvailable(stream));
+        setTorchOn(false);
         mark("grey");
         setStatus("");
       } catch (cause) {
@@ -168,7 +174,7 @@ export function MobileScan({
                 lockRef.current = true;
                 try {
                   await wait(220);
-                  const text = (await recognizeText(frame)).trim();
+                  const text = (await recognizeText(frontOcrImage(frame))).trim();
                   if (!text || stopped) {
                     mark("grey");
                     tracker.reset();
@@ -204,6 +210,8 @@ export function MobileScan({
     return () => {
       stopped = true;
       window.clearTimeout(timer.id);
+      streamRef.current = null;
+      setTorchReady(false);
       stopStream(videoRef.current);
       canvas.width = 0;
       canvas.height = 0;
@@ -312,7 +320,7 @@ export function MobileScan({
     paintTone("green");
     try {
       if (stepRef.current === "front") {
-        const text = (await recognizeText(frame)).trim();
+        const text = (await recognizeText(stepRef.current === "front" ? frontOcrImage(frame) : frame)).trim();
         if (!text) {
           paintTone("grey");
           setError("No printed text was found. Hold the front steady, or take a photo. The picture was discarded.");
@@ -391,6 +399,21 @@ export function MobileScan({
           <button type="button" className="camera-go camera-quiet" data-testid={step === "front" ? "front-capture" : "capture-now"} disabled={locked} onClick={() => void captureNow()}>
             Tap to capture
           </button>
+          {torchReady ? (
+            <button
+              type="button"
+              className="camera-quiet"
+              data-testid="torch-toggle"
+              onClick={() => {
+                const next = !torchOn;
+                void setCameraTorch(streamRef.current, next).then((ok) => {
+                  if (ok) setTorchOn(next);
+                });
+              }}
+            >
+              {torchOn ? "Turn flashlight off" : "Turn flashlight on"}
+            </button>
+          ) : null}
           <button type="button" className="camera-quiet" data-testid="stop-camera" onClick={stopCamera}>Stop camera</button>
         </>
       ) : null}
