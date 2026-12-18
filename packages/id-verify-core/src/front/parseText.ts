@@ -15,11 +15,11 @@ function assign(fields: FrontFields, label: string, value: string): void {
     fields.firstName = fields.firstName || parts[0];
     if (parts.length > 1) fields.middleName = fields.middleName || parts.slice(1).join(" ");
   };
-  if (["LN", "LAST", "LASTNAME", "FAMILY", "SURNAME", "1"].includes(key)) fields.lastName = text;
-  else if (["FN", "FIRST", "FIRSTNAME", "GIVEN", "GIVENNAMES"].includes(key)) given();
+  if (["LN", "LAST", "LASTNAME", "FAMILY", "SURNAME", "NOM", "1"].includes(key)) fields.lastName = text;
+  else if (["FN", "FIRST", "FIRSTNAME", "GIVEN", "GIVENNAMES", "PRENOM", "PRENOMS"].includes(key)) given();
   else if (key === "2") given();
   else if (["MN", "MIDDLE", "MIDDLENAME"].includes(key)) fields.middleName = text;
-  else if (["DOB", "BIRTH", "BIRTHDATE", "DATEOFBIRTH", "3"].includes(key)) fields.dateOfBirth = text;
+  else if (["DOB", "BIRTH", "BIRTHDATE", "DATEOFBIRTH", "DDN", "DATEDENAISSANCE", "NAISSANCE", "3"].includes(key)) fields.dateOfBirth = text;
   else if (["EXP", "EXPIRES", "EXPIRATION", "EXPIRY", "4B"].includes(key)) fields.expirationDate = text;
   else if (["ISS", "ISSUED", "ISSUEDATE", "4A"].includes(key)) fields.issueDate = text;
   else if (["DL", "DLN", "LIC", "LICENSE", "ID", "IDNO", "CUSTOMERID", "DOCUMENT", "DOCNO", "4D"].includes(key)) fields.documentNumber = text;

@@ -1,7 +1,7 @@
 import { dlEncodingFinding } from "./aamva/dlEncoding.js";
 import { parseAamva } from "./aamva/parse.js";
 import { hairColorStatus, isSentinel, weightPounds } from "./descriptors.js";
-import { addYearsIso, ageBracket, ageOn, daysBetween, parseAamvaDateDetailed, todayIso, yearsBetween, type AamvaDateOrder } from "./dates.js";
+import { addYearsIso, ageBracket, ageOn, daysBetween, isNonExpiringExpiration, parseAamvaDateDetailed, todayIso, yearsBetween, type AamvaDateOrder } from "./dates.js";
 import { isInePayload, isMilitaryPayload, parseIne, parseMilitary } from "./docs/special.js";
 import { corroborateFrontText } from "./front/corroborate.js";
 import { frontHasData, mergeFront } from "./front/parseText.js";
@@ -149,7 +149,7 @@ function parseDocument(payload: string, hint: DocumentHint, asOf: string): Parse
       mrzOcrRepaired: false,
       invalidDates: [
         aamva.elements.DBB && !aamva.fields.dateOfBirth ? "Date of birth is not a real calendar date." : "",
-        aamva.elements.DBA && !aamva.fields.expirationDate ? "Expiration date is not a real calendar date." : "",
+        aamva.elements.DBA && !aamva.fields.expirationDate && !isNonExpiringExpiration(aamva.elements.DBA) ? "Expiration date is not a real calendar date." : "",
         aamva.elements.DBD && !aamva.fields.issueDate ? "Issue date is not a real calendar date." : "",
       ].filter(Boolean),
       issuerCode: aamva.iin,
@@ -329,12 +329,16 @@ function aamvaForensics(parsed: Parsed, rule: JurisdictionRule | undefined, asOf
   if (enumProblems.length) checks.push(makeCheck({ id: "field-enums", status: "warn", severity: "minor", title: "AAMVA field codes", detail: `${enumProblems.join(". ")}.` }));
   if (order && version >= 2 && version <= 12) {
     let mismatches = 0;
+    let checked = 0;
     for (const code of ["DBB", "DBA", "DBD", "DDB", "DDH", "DDI", "DDJ"]) {
       const raw = dated(elements[code]);
-      if (!raw || !/^\d{8}$/.test(raw)) continue;
+      if (!raw || !/^\d{8}$/.test(raw) || isNonExpiringExpiration(raw)) continue;
+      checked += 1;
       if (parseAamvaDateDetailed(raw, order).formatMismatch) mismatches += 1;
     }
-    if (mismatches === 1) checks.push(makeCheck({ id: "date-order", status: "warn", severity: "minor", kind: "counterfeit", title: "Date order", detail: `${elements.DCG} dates must use ${order}. One date only parses in the other country's order.` }));
+    if (checked > 0 && mismatches === checked) {
+      checks.push(makeCheck({ id: "date-order", status: "pass", title: "Date order", detail: `Every date uses the other ${elements.DCG === "USA" ? "CCYYMMDD" : "MMDDCCYY"} order. Older cards and some issuers encode the whole set that way.` }));
+    } else if (mismatches === 1) checks.push(makeCheck({ id: "date-order", status: "warn", severity: "minor", kind: "counterfeit", title: "Date order", detail: `${elements.DCG} dates must use ${order}. One date only parses in the other country's order.` }));
     else if (mismatches > 1) checks.push(makeCheck({ id: "date-order", status: "fail", kind: "counterfeit", title: "Date order", detail: `${elements.DCG} dates must use ${order}. ${mismatches} dates only parse in the other country's order.` }));
     else checks.push(makeCheck({ id: "date-order", status: "pass", title: "Date order", detail: `Dates use the ${order} order required for ${elements.DCG}.` }));
   }
@@ -504,6 +508,7 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
     }
   }
 
+  const nonExpiring = parsed.family === "aamva" && isNonExpiringExpiration(parsed.elements.DBA);
   if (toggleEnabled(rules, "requiredElements")) {
     if (parsed.documentType === "US_MILITARY_CODE39") {
       checks.push(fields.documentNumber
@@ -521,7 +526,7 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
       const missing: string[] = [];
       if (!fields.documentNumber) missing.push("document number");
       if (!fields.dateOfBirth) missing.push("date of birth");
-      if (!fields.expirationDate) missing.push("expiration date");
+      if (!fields.expirationDate && !nonExpiring) missing.push("expiration date");
       if (!fields.lastName && !fields.fullName) missing.push("name");
       checks.push(missing.length
         ? makeCheck({ id: "required-elements", status: "fail", title: "Required elements", detail: `Missing ${missing.join(", ")}.` })
@@ -561,7 +566,10 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
   }
 
   let expiration: ExpirationStatus = "unknown";
-  if (fields.expirationDate) {
+  if (nonExpiring) {
+    expiration = "valid";
+    checks.push(makeCheck({ id: "expiration", status: "pass", kind: "policy", title: "Expiration", detail: "This credential does not expire." }));
+  } else if (fields.expirationDate) {
     expiration = fields.expirationDate < asOf ? "expired" : "valid";
     checks.push(expiration === "valid"
       ? makeCheck({ id: "expiration", status: "pass", kind: "policy", title: "Expiration", detail: `Document is unexpired through ${fields.expirationDate}.` })

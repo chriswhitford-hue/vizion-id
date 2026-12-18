@@ -1,4 +1,4 @@
-export { ageBracket, ageOn, formatAamvaDate, parseAamvaDate, parseFlexibleDate, shiftIso, todayIso } from "./dates.js";
+export { ageBracket, ageOn, formatAamvaDate, isNonExpiringExpiration, parseAamvaDate, parseFlexibleDate, shiftIso, todayIso } from "./dates.js";
 export { encodingAlignedNumber, simplifiedSoundex } from "./aamva/dlEncoding.js";
 export { buildAamvaBarcode, buildStandardLicense, withBrokenSubfileLength, withImpossibleSubfileOffset, withMalformedCompliance } from "./aamva/build.js";
 export type { StandardLicenseInput } from "./aamva/build.js";

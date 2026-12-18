@@ -316,8 +316,10 @@ export function findJurisdictionByCode(rules: RulesPack, code: string | null | u
 
 export function sameJurisdiction(rule: JurisdictionRule, code: string): boolean {
   const compact = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const names = [rule.code, rule.aamvaAbbr, ...rule.aliases].map((name) => name.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-  return names.includes(compact);
+  if (!compact) return false;
+  const names = [rule.code, rule.aamvaAbbr, rule.name, ...rule.aliases].map((name) => name.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  if (names.includes(compact)) return true;
+  return compact.length >= 6 && names.some((name) => name.length >= 6 && (name.startsWith(compact) || compact.startsWith(name)));
 }
 
 export function canonicalJurisdiction(rules: RulesPack, value: string | null | undefined): string | null {

@@ -1156,3 +1156,324 @@ describe("realistic North Carolina REAL IDs", () => {
     expect(extra.jurisdictionSubfileTypes).toEqual(["ZN", "ZF"]);
   });
 });
+
+describe("real cards from every issuer family", () => {
+  function flagged(result: ReturnType<typeof verifyDocument>): string[] {
+    return result.checks.filter((item) => item.status !== "pass").map((item) => `${item.id}: ${item.detail}`);
+  }
+
+  function shorten(payload: string): string {
+    const numericAt = payload.startsWith("@") ? (payload.startsWith("ANSI", 4) && /\d/.test(payload[8] ?? "") ? 8 : 9) : 0;
+    const count = Number(payload.slice(numericAt + 10, numericAt + 12));
+    const headerEnd = numericAt + 12;
+    let shortened = payload;
+    for (let index = 0; index < count; index += 1) {
+      const lengthAt = headerEnd + index * 10 + 6;
+      const declared = Number(shortened.slice(lengthAt, lengthAt + 4)) - 2;
+      shortened = `${shortened.slice(0, lengthAt)}${String(declared).padStart(4, "0")}${shortened.slice(lengthAt + 4)}`;
+    }
+    return shortened.endsWith("\r") ? shortened.slice(0, -1) : shortened;
+  }
+
+  it("accepts modern and legacy numbers that real Florida, Washington, Illinois, and Wisconsin cards use", () => {
+    const randomFlorida = verifyDocument({
+      payload: license({
+        iin: "636010",
+        jurisdiction: "FL",
+        documentNumber: "K7M2Q9R4T8W1X",
+        issueDate: "2024-08-01",
+        expirationDate: "2032-08-01",
+        dateOfBirth: "1990-04-02",
+        city: "TAMPA",
+        postal: "33602",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(flagged(randomFlorida), randomFlorida.cashierMessage).toEqual([]);
+    expect(randomFlorida.checks.find((item) => item.id === "dl-encoding")).toBeUndefined();
+
+    const legacyFlorida = encodingAlignedNumber("FL_LEGACY_PRE_2024_07_31", "FELLWORTH", "1990-04-02", "M", "D847291635184");
+    const oldFlorida = verifyDocument({
+      payload: license({
+        iin: "636010",
+        jurisdiction: "FL",
+        documentNumber: legacyFlorida,
+        issueDate: "2020-06-01",
+        expirationDate: "2028-06-01",
+        dateOfBirth: "1990-04-02",
+        city: "TAMPA",
+        postal: "33602",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(oldFlorida.checks.find((item) => item.id === "dl-encoding")?.status).toBe("pass");
+    expect(oldFlorida.verdict).toBe("PASS");
+
+    const washington = verifyDocument({
+      payload: license({
+        iin: "636045",
+        jurisdiction: "WA",
+        documentNumber: "DOE**JA8471K",
+        issueDate: "2023-03-01",
+        expirationDate: "2031-03-01",
+        dateOfBirth: "1990-04-02",
+        city: "SEATTLE",
+        postal: "98101",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(flagged(washington), washington.cashierMessage).toEqual([]);
+
+    for (const row of [
+      { code: "IL", iin: "636035", rule: "IL_SOUNDEX_DOB" as const, city: "CHICAGO", postal: "60601" },
+      { code: "WI", iin: "636031", rule: "WI_SOUNDEX_DOB" as const, city: "MADISON", postal: "53703" },
+    ]) {
+      const number = encodingAlignedNumber(row.rule, "FELLWORTH", "1990-04-02", "M", "D847291635184");
+      const result = verifyDocument({
+        payload: license({
+          iin: row.iin,
+          jurisdiction: row.code,
+          documentNumber: number,
+          issueDate: "2022-04-02",
+          expirationDate: "2030-04-02",
+          dateOfBirth: "1990-04-02",
+          city: row.city,
+          postal: row.postal,
+        }),
+        asOf: AS_OF,
+        rules,
+      });
+      expect(result.checks.find((item) => item.id === "dl-encoding")?.status, row.code).toBe("pass");
+      expect(result.verdict, row.code).toBe("PASS");
+    }
+  });
+
+  it("treats senior, permanent, and military-extension expirations as unexpired", () => {
+    for (const stamp of ["99999999", "00000000", "NEVER", "99/99/9999", "INDEF"]) {
+      const result = verifyDocument({
+        payload: license({
+          iin: "636026",
+          jurisdiction: "AZ",
+          documentNumber: "D84729156",
+          dateOfBirth: "1955-04-02",
+          issueDate: "2020-04-02",
+          expirationDate: "2070-04-02",
+          extraElements: [["DBA", stamp]],
+          city: "PHOENIX",
+          postal: "85001",
+        }),
+        asOf: AS_OF,
+        rules,
+      });
+      expect(result.verdict, `${stamp} ${result.cashierMessage}`).toBe("PASS");
+      expect(result.expiration, stamp).toBe("valid");
+      expect(result.checks.find((item) => item.id === "expiration")?.detail, stamp).toMatch(/does not expire/i);
+      expect(result.checks.find((item) => item.id === "required-elements")?.status, stamp).toBe("pass");
+      expect(result.age, stamp).toBe(71);
+    }
+  });
+
+  it("accepts header, subfile, and date-order quirks on cards outside North Carolina", () => {
+    const cards = [
+      { iin: "636014", jurisdiction: "CA", documentNumber: "D8472913", prefix: "ZC", city: "SACRAMENTO", postal: "95814" },
+      { iin: "636015", jurisdiction: "TX", documentNumber: "84729163", prefix: "ZT", city: "AUSTIN", postal: "78701" },
+      { iin: "636001", jurisdiction: "NY", documentNumber: "159482736", prefix: "ZN", city: "ALBANY", postal: "12207" },
+      { iin: "636010", jurisdiction: "FL", documentNumber: "K7M2Q9R4T8W1X", prefix: "ZF", city: "TAMPA", postal: "33602" },
+    ];
+    for (const card of cards) {
+      const issued = card.jurisdiction === "FL" ? "2024-08-01" : "2022-04-02";
+      const payload = license({
+        ...card,
+        dateOfBirth: "1990-04-02",
+        issueDate: issued,
+        expirationDate: "2030-04-02",
+      });
+      const shifted = verifyDocument({ payload: shorten(payload.replace(/\n/g, "\r")) + "\u0000\u0000", asOf: AS_OF, rules });
+      expect(shifted.verdict, `${card.jurisdiction} ${shifted.cashierMessage}`).toBe("PASS");
+      expect(shifted.summary.lastName).toBe("FELLWORTH");
+
+      const compact = buildAamvaBarcode({
+        iin: card.iin,
+        version: 9,
+        fileType: "ANSI",
+        elements: [
+          ["DCS", "FELLWORTH"],
+          ["DCT", "JORDAN QUINN"],
+          ["DAQ", card.documentNumber],
+          ["DBB", "04021990"],
+          ["DBA", "04022030"],
+          ["DBD", issued === "2024-08-01" ? "08012024" : "04022022"],
+          ["DAJ", card.jurisdiction],
+          ["DCG", "USA"],
+          ["DCF", "CF847291"],
+          ["DBC", "1"],
+        ],
+        subfiles: undefined,
+      });
+      const named = verifyDocument({ payload: compact, asOf: AS_OF, rules });
+      expect(named.summary.firstName, card.jurisdiction).toBe("JORDAN");
+      expect(named.summary.middleName, card.jurisdiction).toBe("QUINN");
+      expect(named.verdict, `${card.jurisdiction} compact ${named.cashierMessage}`).toBe("PASS");
+    }
+
+    const legacy = verifyDocument({
+      payload: license({
+        iin: "636014",
+        jurisdiction: "CA",
+        version: 1,
+        documentNumber: "D8472913",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2018-04-02",
+        expirationDate: "2028-04-02",
+        city: "SACRAMENTO",
+        postal: "95814",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(legacy.summary.lastName).toBe("FELLWORTH");
+    expect(legacy.summary.firstName).toBe("JORDAN");
+    expect(legacy.aamvaVersion).toBe(1);
+    expect(legacy.verdict, legacy.cashierMessage).toBe("PASS");
+
+    const swapped = verifyDocument({
+      payload: license({
+        iin: "636014",
+        jurisdiction: "CA",
+        documentNumber: "D8472913",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2022-04-02",
+        expirationDate: "2030-04-02",
+        dateFormat: "CCYYMMDD",
+        city: "SACRAMENTO",
+        postal: "95814",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(swapped.checks.find((item) => item.id === "date-order")?.status).toBe("pass");
+    expect(swapped.checks.find((item) => item.id === "date-order")?.detail).toMatch(/CCYYMMDD/);
+    expect(swapped.summary.dateOfBirth).toBe("1990-04-02");
+    expect(swapped.verdict, swapped.cashierMessage).toBe("PASS");
+
+    const replacement = verifyDocument({
+      payload: license({
+        iin: "636001",
+        jurisdiction: "NY",
+        documentNumber: "159482736",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2022-05-01",
+        expirationDate: "2030-05-01",
+        extraElements: [["DDB", "05012024"]],
+        city: "ALBANY",
+        postal: "12207",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(replacement.checks.find((item) => item.id === "card-revision")?.detail).toMatch(/newer revision date/i);
+    expect(replacement.verdict).toBe("PASS");
+
+    const texas = buildAamvaBarcode({
+      iin: "636015",
+      subfiles: [
+        {
+          type: "DL",
+          elements: [
+            ["DCS", "FELLWORTH"], ["DAC", "JORDAN"], ["DAQ", "84729163"],
+            ["DBB", "04021990"], ["DBA", "04022030"], ["DBD", "04022022"],
+            ["DAJ", "TX"], ["DCG", "USA"], ["DCF", "TX847291"], ["DBC", "1"],
+          ],
+        },
+        { type: "ZT", elements: [["ZZA", "CDS"]] },
+        { type: "ZO", elements: [["ZZA", "EXTRA"]] },
+      ],
+    });
+    const both = verifyDocument({ payload: texas, asOf: AS_OF, rules });
+    expect(both.jurisdictionSubfileTypes).toEqual(["ZT", "ZO"]);
+    expect(both.checks.find((item) => item.id === "subfile-prefix")?.status).toBe("pass");
+    expect(both.verdict, both.cashierMessage).toBe("PASS");
+
+    const puertoRico = verifyDocument({
+      payload: license({
+        iin: "604431",
+        jurisdiction: "PUERTO RICO",
+        documentNumber: "8472916",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2022-04-02",
+        expirationDate: "2030-04-02",
+        city: "SAN JUAN",
+        postal: "00901",
+      }),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(puertoRico.checks.find((item) => item.id === "iin-jurisdiction")?.status).toBe("pass");
+    expect(puertoRico.verdict, puertoRico.cashierMessage).toBe("PASS");
+  });
+
+  it("matches a Canadian bilingual front and a passport visual zone without flagging the barcode", () => {
+    const ontario = verifyDocument({
+      payload: license({
+        iin: "636012",
+        jurisdiction: "ON",
+        country: "CAN",
+        documentNumber: "A84721593840126",
+        dateOfBirth: "1990-04-02",
+        issueDate: "2022-04-02",
+        expirationDate: "2030-04-02",
+        city: "TORONTO",
+        postal: "M5V2T6",
+        extraElements: [["DAU", "170 CM"]],
+      }),
+      asOf: AS_OF,
+      rules,
+      frontText: ["PERMIS DE CONDUIRE", "NOM: FELLWORTH", "PRENOM: JORDAN", "NAISSANCE: 2 AVR 1990", "A84721593840126", "170 CM"].join("\n"),
+    });
+    expect(ontario.summary.height).toBe("170 CM");
+    expect(ontario.checks.find((item) => item.id === "physical-descriptors")?.status).toBe("pass");
+    expect(ontario.checks.find((item) => item.id === "front-dob")?.status).toBe("pass");
+    expect(ontario.checks.find((item) => item.id === "front-last-name")?.status).toBe("pass");
+    expect(ontario.verdict, ontario.cashierMessage).toBe("PASS");
+
+    const passport = buildTd3({
+      issuingState: "USA",
+      nationality: "USA",
+      lastName: "FELLWORTH",
+      givenNames: "JORDAN",
+      documentNumber: "847291035",
+      dateOfBirth: "1990-04-02",
+      expirationDate: "2030-04-02",
+      sex: "M",
+    });
+    const visual = verifyDocument({
+      payload: passport,
+      asOf: AS_OF,
+      rules,
+      frontText: ["PASSPORT", "United States of America", "FELLWORTH", "JORDAN QUINN", "02 APR 1990", "847291035"].join("\n"),
+    });
+    expect(visual.verdict, visual.cashierMessage).toBe("PASS");
+    expect(visual.checks.find((item) => item.id === "front-corroboration")?.status).toBe("pass");
+
+    const military = verifyDocument({
+      payload: buildDodPdf417({
+        edipi: "8472910355",
+        firstName: "JORDAN",
+        lastName: "FELLWORTH",
+        dateOfBirth: "1990-04-02",
+        expirationDate: "2030-04-02",
+        issueDate: "2022-04-02",
+      }),
+      asOf: AS_OF,
+      rules,
+      frontText: "JORDAN FELLWORTH\n04/02/1990\n8472910355",
+    });
+    expect(military.frontCaptureBlocked).toBe(true);
+    expect(military.checks.some((item) => item.id.startsWith("front-"))).toBe(false);
+    expect(military.verdict).toBe("PASS");
+    expect(buildDodCode39({ edipi: "8472910355", branch: "F" })).toHaveLength(18);
+  });
+});

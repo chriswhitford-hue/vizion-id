@@ -275,6 +275,168 @@ describe("on-device vision helpers", () => {
     discardPixels(wide.data);
   });
 
+  it("keeps a finger on the border from blocking the lock or resetting steady", () => {
+    const card = licenseCard(320, 180, "sharp");
+    const grip = (start: number) => {
+      const data = new Uint8ClampedArray(card.data);
+      const box = guideRect(card.width, card.height);
+      const x0 = box.x + Math.floor(box.width * start);
+      const x1 = box.x + Math.floor(box.width * (start + 0.72));
+      for (let y = box.y; y < box.y + 34; y += 1) {
+        for (let x = x0; x < x1 && x < card.width; x += 1) {
+          const index = (y * card.width + x) * 4;
+          data[index] = 214;
+          data[index + 1] = 156;
+          data[index + 2] = 124;
+        }
+      }
+      return { width: card.width, height: card.height, data };
+    };
+    const tracker = new GuideTracker();
+    const first = tracker.push(grip(0));
+    expect(first.edges).toBe(true);
+    expect(first.textClear).toBe(true);
+    const second = tracker.push(grip(0));
+    expect(second.tone).toBe("green");
+    const moved = tracker.push(grip(0.12));
+    expect(moved.still).toBe(true);
+    expect(moved.steady).toBeGreaterThanOrEqual(2);
+    expect(moved.tone).toBe("green");
+    discardPixels(card.data);
+  });
+
+  it("ignores a small specular highlight and prefers a clean frame over a sharp glared one", () => {
+    const card = licenseCard(320, 180, "sharp");
+    const box = guideRect(card.width, card.height);
+    const speck = new Uint8ClampedArray(card.data);
+    for (let y = box.y + 40; y < box.y + 58; y += 1) {
+      for (let x = box.x + 40; x < box.x + 58; x += 1) {
+        const index = (y * card.width + x) * 4;
+        speck[index] = 255;
+        speck[index + 1] = 255;
+        speck[index + 2] = 255;
+      }
+    }
+    const tracker = new GuideTracker();
+    const frame = { width: card.width, height: card.height, data: speck };
+    expect(tracker.push(frame).glare).toBeLessThanOrEqual(0.18);
+    expect(tracker.push(frame).tone).toBe("green");
+    expect(tracker.push(frame).hint).toBe(FRONT_HINT.capture);
+
+    const blown = new Uint8ClampedArray(card.data);
+    const mid = box.x + Math.floor(box.width / 2);
+    for (let y = box.y; y < box.y + box.height; y += 1) {
+      for (let x = mid; x < box.x + box.width; x += 1) {
+        const index = (y * card.width + x) * 4;
+        blown[index] = 255;
+        blown[index + 1] = 255;
+        blown[index + 2] = 255;
+      }
+    }
+    expect(selectSharpestFrame([
+      { width: card.width, height: card.height, data: blown },
+      card,
+    ])).toBe(card);
+    discardPixels(card.data);
+    discardPixels(speck);
+    discardPixels(blown);
+  });
+
+  it("locks a vertical under-21 card held upright in a portrait frame", () => {
+    const width = 180;
+    const height = 320;
+    const ratio = 1 / 1.586;
+    let boxWidth = Math.round(width * 0.86);
+    let boxHeight = Math.round(boxWidth / ratio);
+    const maxHeight = Math.round(height * 0.78);
+    if (boxHeight > maxHeight) {
+      boxHeight = maxHeight;
+      boxWidth = Math.round(boxHeight * ratio);
+    }
+    const box = {
+      x: Math.round((width - boxWidth) / 2),
+      y: Math.round((height - boxHeight) / 2),
+      width: boxWidth,
+      height: boxHeight,
+    };
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const inside = x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+        const border = inside && (x < box.x + 5 || x >= box.x + box.width - 5 || y < box.y + 5 || y >= box.y + box.height - 5);
+        const text = inside && x > box.x + box.width * 0.22 && x < box.x + box.width * 0.78 && y > box.y + box.height * 0.3 && y < box.y + box.height * 0.7 && (y - box.y) % 2 === 0;
+        const value = !inside ? 72 : border ? 14 : text ? 16 : 226;
+        const index = (y * width + x) * 4;
+        data[index] = value;
+        data[index + 1] = value;
+        data[index + 2] = value;
+        data[index + 3] = 255;
+      }
+    }
+    const tracker = new GuideTracker();
+    const frame = { width, height, data };
+    expect(tracker.push(frame).edges).toBe(true);
+    expect(tracker.push(frame).tone).toBe("green");
+    discardPixels(data);
+  });
+
+  it("keeps laser text readable beside a rainbow hologram", () => {
+    const width = 320;
+    const height = 180;
+    const box = guideRect(width, height);
+    const data = new Uint8ClampedArray(width * height * 4);
+    const strokeX = box.x + 96;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const inside = x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+        const rainbow = inside && x >= box.x + 28 && x < box.x + 68;
+        const stroke = inside && x === strokeX && y > box.y + 16 && y < box.y + box.height - 16;
+        const index = (y * width + x) * 4;
+        if (!inside) {
+          data[index] = 60;
+          data[index + 1] = 60;
+          data[index + 2] = 60;
+        } else if (stroke) {
+          data[index] = 28;
+          data[index + 1] = 28;
+          data[index + 2] = 28;
+        } else if (rainbow) {
+          const hue = (y * 19) % 220;
+          data[index] = 255;
+          data[index + 1] = hue;
+          data[index + 2] = 220 - Math.floor(hue / 2);
+        } else {
+          data[index] = 198;
+          data[index + 1] = 198;
+          data[index + 2] = 198;
+        }
+        data[index + 3] = 255;
+      }
+    }
+    const source = { width, height, data };
+    const prepared = prepareFrontPixels(source);
+    const crop = cardSampleRect(width, height);
+    const sample = (x: number, y: number) => prepared.data[((y - crop.y) * prepared.width + (x - crop.x)) * 4] ?? 0;
+    const midY = box.y + Math.floor(box.height / 2);
+    expect(sample(strokeX, midY)).toBeLessThan(sample(strokeX + 14, midY) - 30);
+    expect(sample(box.x + 48, midY)).toBeGreaterThan(170);
+    discardPixels(data);
+    discardPixels(prepared.data);
+  });
+
+  it("ignores secondary inventory barcodes from any state", () => {
+    const pdf = "@\n\x1e\rANSI 636015080002DL00410200ZT00000024\nDAQ84729163\n";
+    for (const inventory of ["NC", "NY", "VA", "TX", "CA", "FL", "PA", "OH", "GA"]) {
+      expect(chooseIdPayload([
+        { isValid: true, format: "Code128", text: `${inventory}004812345678` },
+        { isValid: true, format: "Code39", text: `AUDIT${inventory}9988776655` },
+        { isValid: true, format: "PDF417", text: pdf },
+      ])).toContain("84729163");
+      expect(chooseIdPayload([{ isValid: true, format: "Code128", text: `${inventory}004812345678` }])).toBeNull();
+      expect(chooseIdPayload([{ isValid: true, format: "Code39", text: `AUDIT${inventory}9988776655` }])).toBeNull();
+    }
+  });
+
   it("round-trips a PDF417 barcode without BarcodeDetector", async () => {
     const payload = buildStandardLicense({
       iin: "636004",

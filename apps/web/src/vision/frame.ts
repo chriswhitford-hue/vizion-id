@@ -31,13 +31,13 @@ export const FRONT_HINT = {
   capture: "Capturing…",
 } as const;
 
-export function guideRect(width: number, height: number): GuideBox {
+function guideForRatio(width: number, height: number, ratio: number): GuideBox {
   let boxWidth = Math.round(width * (width >= height ? 0.72 : 0.86));
-  let boxHeight = Math.round(boxWidth / CARD_RATIO);
+  let boxHeight = Math.round(boxWidth / ratio);
   const maxHeight = Math.round(height * 0.78);
   if (boxHeight > maxHeight) {
     boxHeight = maxHeight;
-    boxWidth = Math.round(boxHeight * CARD_RATIO);
+    boxWidth = Math.round(boxHeight * ratio);
   }
   boxWidth = Math.max(1, Math.min(width, boxWidth));
   boxHeight = Math.max(1, Math.min(height, boxHeight));
@@ -47,6 +47,10 @@ export function guideRect(width: number, height: number): GuideBox {
     width: boxWidth,
     height: boxHeight,
   };
+}
+
+export function guideRect(width: number, height: number): GuideBox {
+  return guideForRatio(width, height, CARD_RATIO);
 }
 
 export function cardSampleRect(width: number, height: number): GuideBox {
@@ -84,34 +88,80 @@ function lumaAt(image: PixelImage, x: number, y: number): number {
 
 type Side = "top" | "bottom" | "left" | "right";
 
+function isSkinPixel(image: PixelImage, x: number, y: number): boolean {
+  const cx = Math.max(0, Math.min(image.width - 1, x));
+  const cy = Math.max(0, Math.min(image.height - 1, y));
+  const index = (cy * image.width + cx) * 4;
+  const r = image.data[index] ?? 0;
+  const g = image.data[index + 1] ?? 0;
+  const b = image.data[index + 2] ?? 0;
+  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+  return r > 95 && g > 40 && b > 20 && r > g && r > b && r - g > 12 && max - min > 15;
+}
+
+function edgePair(image: PixelImage, box: GuideBox, side: Side, at: number, offset: number, gap: number): [number, number, number, number] {
+  if (side === "top") {
+    const y = box.y + offset;
+    return [box.x + at, y, box.x + at, y + gap];
+  }
+  if (side === "bottom") {
+    const y = box.y + box.height - 1 - offset;
+    return [box.x + at, y, box.x + at, y - gap];
+  }
+  if (side === "left") {
+    const x = box.x + offset;
+    return [x, box.y + at, x + gap, box.y + at];
+  }
+  const x = box.x + box.width - 1 - offset;
+  return [x, box.y + at, x - gap, box.y + at];
+}
+
 function sideStrength(image: PixelImage, box: GuideBox, side: Side): number {
   const along = side === "top" || side === "bottom" ? box.width : box.height;
   const depth = side === "top" || side === "bottom" ? box.height : box.width;
   const reach = Math.max(3, Math.round(depth * 0.14));
   const gap = Math.max(2, Math.round(depth * 0.045));
-  const samples = 20;
-  let best = 0;
-  for (let offset = 0; offset <= reach; offset += 1) {
-    let sum = 0;
-    for (let index = 0; index < samples; index += 1) {
-      const at = Math.floor(((index + 0.5) * along) / samples);
-      if (side === "top") {
-        const y = box.y + offset;
-        sum += Math.abs(lumaAt(image, box.x + at, y) - lumaAt(image, box.x + at, y + gap));
-      } else if (side === "bottom") {
-        const y = box.y + box.height - 1 - offset;
-        sum += Math.abs(lumaAt(image, box.x + at, y) - lumaAt(image, box.x + at, y - gap));
-      } else if (side === "left") {
-        const x = box.x + offset;
-        sum += Math.abs(lumaAt(image, x, box.y + at) - lumaAt(image, x + gap, box.y + at));
-      } else {
-        const x = box.x + box.width - 1 - offset;
-        sum += Math.abs(lumaAt(image, x, box.y + at) - lumaAt(image, x - gap, box.y + at));
+  const segments = 4;
+  const samples = 6;
+  const scores: number[] = [];
+  for (let segment = 0; segment < segments; segment += 1) {
+    let best = 0;
+    for (let offset = 0; offset <= reach; offset += 1) {
+      let sum = 0;
+      let count = 0;
+      for (let index = 0; index < samples; index += 1) {
+        const at = Math.floor(((segment + (index + 0.5) / samples) * along) / segments);
+        const [x0, y0, x1, y1] = edgePair(image, box, side, at, offset, gap);
+        if (isSkinPixel(image, x0, y0) && isSkinPixel(image, x1, y1)) continue;
+        sum += Math.abs(lumaAt(image, x0, y0) - lumaAt(image, x1, y1));
+        count += 1;
       }
+      if (count) best = Math.max(best, sum / count);
     }
-    best = Math.max(best, sum / samples);
+    scores.push(best);
   }
-  return best;
+  scores.sort((left, right) => right - left);
+  const keep = Math.max(1, Math.ceil(scores.length / 2));
+  let total = 0;
+  for (let index = 0; index < keep; index += 1) total += scores[index] ?? 0;
+  return total / keep;
+}
+
+function edgeSummary(image: PixelImage, box: GuideBox): { count: number; average: number } {
+  const sides = (["top", "bottom", "left", "right"] as const).map((side) => sideStrength(image, box, side));
+  const average = sides.reduce((sum, score) => sum + score, 0) / sides.length;
+  return { count: sides.filter((score) => score >= EDGE_PRESENT).length, average };
+}
+
+function chooseGuide(image: PixelImage): GuideBox {
+  const landscape = guideRect(image.width, image.height);
+  if (image.width >= image.height) return landscape;
+  const portrait = guideForRatio(image.width, image.height, 1 / CARD_RATIO);
+  const land = edgeSummary(image, landscape);
+  const port = edgeSummary(image, portrait);
+  if (port.count > land.count || (port.count === land.count && port.average > land.average + 4)) return portrait;
+  return landscape;
 }
 
 function interiorScores(image: PixelImage, box: GuideBox): { brightness: number; sharpness: number } {
@@ -151,7 +201,11 @@ export function selectSharpestFrame<T extends PixelImage>(frames: readonly T[]):
   let best: T | null = null;
   let bestScore = -1;
   for (const frame of frames) {
-    const score = interiorSharpness(frame);
+    const box = chooseGuide(frame);
+    const sharpness = interiorScores(frame, box).sharpness;
+    const glare = glareRatio(frame, box);
+    const weight = glare <= 0.08 ? 1 : 1 - Math.min(0.9, glare);
+    const score = sharpness * weight;
     if (score > bestScore) {
       best = frame;
       bestScore = score;
@@ -164,11 +218,17 @@ const COLS = 24;
 const ROWS = 16;
 
 export function glareRatio(image: PixelImage, box: GuideBox): number {
+  const insetX = Math.round(box.width * 0.18);
+  const insetY = Math.round(box.height * 0.18);
+  const x0 = box.x + insetX;
+  const y0 = box.y + insetY;
+  const x1 = Math.max(x0 + 1, box.x + box.width - insetX);
+  const y1 = Math.max(y0 + 1, box.y + box.height - insetY);
   let hot = 0;
   let count = 0;
   const step = 4;
-  for (let y = box.y; y < box.y + box.height; y += step) {
-    for (let x = box.x; x < box.x + box.width; x += step) {
+  for (let y = y0; y < y1; y += step) {
+    for (let x = x0; x < x1; x += step) {
       count += 1;
       if (lumaAt(image, x, y) > 245) hot += 1;
     }
@@ -182,6 +242,16 @@ function clampByte(value: number): number {
   return value;
 }
 
+function sheenLuma(r: number, g: number, b: number): number {
+  const y = (r * 77 + g * 150 + b * 29) >> 8;
+  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+  if (max === 0 || y < 165) return y;
+  const sat = (max - min) / max;
+  if (sat < 0.22) return y;
+  return clampByte(y + (((255 - y) * sat) | 0));
+}
+
 function scaleGray(image: PixelImage, bounds: GuideBox, maxWidth: number): { width: number; height: number; gray: Uint8Array } {
   const scale = Math.min(1, maxWidth / bounds.width);
   const width = Math.max(1, Math.round(bounds.width * scale));
@@ -191,7 +261,7 @@ function scaleGray(image: PixelImage, bounds: GuideBox, maxWidth: number): { wid
     const src = image.data;
     const count = width * height;
     for (let pixel = 0, index = 0; pixel < count; pixel += 1, index += 4) {
-      gray[pixel] = (src[index] * 77 + src[index + 1] * 150 + src[index + 2] * 29) >> 8;
+      gray[pixel] = sheenLuma(src[index] ?? 0, src[index + 1] ?? 0, src[index + 2] ?? 0);
     }
     return { width, height, gray };
   }
@@ -214,20 +284,16 @@ function scaleGray(image: PixelImage, bounds: GuideBox, maxWidth: number): { wid
       const i10 = (row0 + x1) * 4;
       const i01 = (row1 + x0) * 4;
       const i11 = (row1 + x1) * 4;
-      const l00 = src[i00] * 77 + src[i00 + 1] * 150 + src[i00 + 2] * 29;
-      const l10 = src[i10] * 77 + src[i10 + 1] * 150 + src[i10 + 2] * 29;
-      const l01 = src[i01] * 77 + src[i01 + 1] * 150 + src[i01 + 2] * 29;
-      const l11 = src[i11] * 77 + src[i11 + 1] * 150 + src[i11 + 2] * 29;
+      const l00 = sheenLuma(src[i00] ?? 0, src[i00 + 1] ?? 0, src[i00 + 2] ?? 0);
+      const l10 = sheenLuma(src[i10] ?? 0, src[i10 + 1] ?? 0, src[i10 + 2] ?? 0);
+      const l01 = sheenLuma(src[i01] ?? 0, src[i01 + 1] ?? 0, src[i01 + 2] ?? 0);
+      const l11 = sheenLuma(src[i11] ?? 0, src[i11 + 1] ?? 0, src[i11 + 2] ?? 0);
       const top = l00 * (1 - wx) + l10 * wx;
       const bottom = l01 * (1 - wx) + l11 * wx;
-      gray[row + x] = clampByte(Math.round((top * (1 - wy) + bottom * wy) / 256));
+      gray[row + x] = clampByte(Math.round(top * (1 - wy) + bottom * wy));
     }
   }
   return { width, height, gray };
-}
-
-function scaleCardGray(image: PixelImage, maxWidth: number): { width: number; height: number; gray: Uint8Array } {
-  return scaleGray(image, cardSampleRect(image.width, image.height), maxWidth);
 }
 
 function percentile(hist: Uint32Array, count: number, fraction: number): number {
@@ -256,11 +322,18 @@ function localContrast(gray: Uint8Array, width: number, height: number): Uint8Ar
       for (let y = y0; y < y1 && y < height; y += 2) {
         const row = y * width;
         for (let x = x0; x < x1 && x < width; x += 2) {
-          hist[gray[row + x]] += 1;
+          const value = gray[row + x] ?? 0;
+          if (value >= 250) continue;
+          hist[value] += 1;
           count += 1;
         }
       }
       const tile = ty * TILE_COLS + tx;
+      if (count === 0) {
+        lo[tile] = 0;
+        hi[tile] = 255;
+        continue;
+      }
       const p2 = percentile(hist, count, 0.02);
       const p98 = percentile(hist, count, 0.98);
       let low = p2;
@@ -426,10 +499,20 @@ function writeSharpened(
   acc.fill(0);
 }
 
+function expandedGuide(image: PixelImage, box: GuideBox): GuideBox {
+  const marginX = Math.round(box.width * 0.04);
+  const marginY = Math.round(box.height * 0.04);
+  const x = Math.max(0, box.x - marginX);
+  const y = Math.max(0, box.y - marginY);
+  const right = Math.min(image.width, box.x + box.width + marginX);
+  const bottom = Math.min(image.height, box.y + box.height + marginY);
+  return { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
+}
+
 export function prepareFrontPixels(image: PixelImage, options?: { cropped?: boolean }): PixelImage {
   const card = options?.cropped
     ? scaleGray(image, { x: 0, y: 0, width: image.width, height: image.height }, FRONT_CARD_MAX)
-    : scaleCardGray(image, FRONT_CARD_MAX);
+    : scaleGray(image, expandedGuide(image, chooseGuide(image)), FRONT_CARD_MAX);
   const stretched = localContrast(card.gray, card.width, card.height);
   card.gray.fill(0);
   const fine = new Uint8Array(stretched.length);
@@ -443,39 +526,64 @@ export function prepareFrontPixels(image: PixelImage, options?: { cropped?: bool
 
 export class GuideTracker {
   private sample: Uint8Array | null = null;
+  private skin: Uint8Array | null = null;
   private steadyCount = 0;
 
   reset(): void {
     this.sample = null;
+    this.skin = null;
     this.steadyCount = 0;
   }
 
   push(image: PixelImage): GuideDecision {
-    const box = guideRect(image.width, image.height);
-    const sides = (["top", "bottom", "left", "right"] as const).map((side) => sideStrength(image, box, side));
-    const average = sides.reduce((sum, score) => sum + score, 0) / sides.length;
-    const edges = sides.filter((score) => score >= EDGE_PRESENT).length >= 3 && average >= EDGE_AVERAGE;
+    const box = chooseGuide(image);
+    const summary = edgeSummary(image, box);
+    const edges = summary.count >= 3 && summary.average >= EDGE_AVERAGE;
     const interior = interiorScores(image, box);
     const glare = glareRatio(image, box);
     const textClear = interior.sharpness >= TEXT_MIN && interior.brightness >= 48 && interior.brightness <= 235;
     const sample = new Uint8Array(COLS * ROWS);
+    const skin = new Uint8Array(COLS * ROWS);
     for (let row = 0; row < ROWS; row += 1) {
       for (let col = 0; col < COLS; col += 1) {
         const x = Math.min(image.width - 1, box.x + Math.floor(((col + 0.5) * box.width) / COLS));
         const y = Math.min(image.height - 1, box.y + Math.floor(((row + 0.5) * box.height) / ROWS));
-        sample[row * COLS + col] = lumaAt(image, x, y);
+        const index = row * COLS + col;
+        sample[index] = lumaAt(image, x, y);
+        skin[index] = isSkinPixel(image, x, y) ? 1 : 0;
       }
     }
     let motion = Number.POSITIVE_INFINITY;
-    if (this.sample && this.sample.length === sample.length) {
+    if (this.sample && this.skin && this.sample.length === sample.length) {
       let diff = 0;
-      for (let index = 0; index < sample.length; index += 1) diff += Math.abs(sample[index] - (this.sample[index] ?? 0));
-      motion = diff / sample.length;
+      let count = 0;
+      let edgeDiff = 0;
+      let edgeCount = 0;
+      for (let row = 0; row < ROWS; row += 1) {
+        for (let col = 0; col < COLS; col += 1) {
+          const index = row * COLS + col;
+          if ((skin[index] ?? 0) || (this.skin[index] ?? 0)) continue;
+          const delta = Math.abs((sample[index] ?? 0) - (this.sample[index] ?? 0));
+          const outer = row < 2 || row >= ROWS - 2 || col < 2 || col >= COLS - 2;
+          if (outer) {
+            edgeDiff += delta;
+            edgeCount += 1;
+          } else {
+            diff += delta;
+            count += 1;
+          }
+        }
+      }
+      const coreMotion = count ? diff / count : 0;
+      const edgeMotion = edgeCount ? edgeDiff / edgeCount : 0;
+      // A grip on the border is a large local change. Weight it below the inner card so a small wobble stays steady and a real slide does not.
+      motion = Math.max(coreMotion, edgeMotion * 0.45);
     }
     const still = this.sample === null || motion <= MOTION_MAX;
     const glaring = glare > GLARE_MAX;
     const held = edges && textClear && still && !glaring;
     this.sample = sample;
+    this.skin = skin;
     this.steadyCount = held ? this.steadyCount + 1 : Math.max(0, this.steadyCount - 1);
     const tone = this.steadyCount >= STEADY_FRAMES ? "green" : "grey";
     const hint = tone === "green" ? FRONT_HINT.capture : !edges ? FRONT_HINT.edges : glaring ? FRONT_HINT.glare : FRONT_HINT.text;

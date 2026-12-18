@@ -46,12 +46,61 @@ const MONTHS: Record<string, number> = {
   JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12,
 };
 
+const PERMANENT_EXPIRATION = /^(?:9{6,8}|0{6,8}|NEVER|NONE|NONEXP|NONEXPIRING|INDEF|INDEFINITE|PERMANENT|DOESNOTEXPIRE|NOEXPIRATION|NOEXPIRY|MILITARY|ACTIVEDUTY)$/;
+
+export function isNonExpiringExpiration(raw: string | undefined | null): boolean {
+  if (!raw || !raw.trim()) return false;
+  return PERMANENT_EXPIRATION.test(raw.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+}
+
+function monthToken(token: string): string {
+  return token
+    .replace(/[ÉÈÊË]/gi, "E")
+    .replace(/[ÀÂÄ]/gi, "A")
+    .replace(/[ÔÖ]/gi, "O")
+    .replace(/[ÙÛÜ]/gi, "U")
+    .replace(/[ÎÏ]/gi, "I")
+    .replace(/Ç/gi, "C")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
+}
+
+function monthNumber(token: string): number | null {
+  const key = monthToken(token);
+  if (!key) return null;
+  if (key.startsWith("JUIL")) return 7;
+  if (key.startsWith("JUIN")) return 6;
+  if (key.startsWith("FEV")) return 2;
+  if (key.startsWith("AVR")) return 4;
+  if (key.startsWith("AOU")) return 8;
+  if (key.startsWith("MAI")) return 5;
+  if (key.startsWith("JAN")) return 1;
+  if (key.startsWith("FEB")) return 2;
+  if (key.startsWith("MAR")) return 3;
+  if (key.startsWith("APR")) return 4;
+  if (key.startsWith("MAY")) return 5;
+  if (key.startsWith("JUN")) return 6;
+  if (key.startsWith("JUL")) return 7;
+  if (key.startsWith("AUG")) return 8;
+  if (key.startsWith("SEP")) return 9;
+  if (key.startsWith("OCT")) return 10;
+  if (key.startsWith("NOV")) return 11;
+  if (key.startsWith("DEC")) return 12;
+  return MONTHS[key.slice(0, 3)] ?? null;
+}
+
 function ocrDateDigits(value: string): string {
   return value.toUpperCase().replace(/[OQ]/g, "0").replace(/[IL|]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
 }
 
 function tryParseFlexible(raw: string): string | null {
-  const value = raw.trim().toUpperCase();
+  const value = raw.trim().toUpperCase()
+    .replace(/[ÉÈÊË]/g, "E")
+    .replace(/[ÀÂÄ]/g, "A")
+    .replace(/[ÔÖ]/g, "O")
+    .replace(/[ÙÛÜ]/g, "U")
+    .replace(/[ÎÏ]/g, "I")
+    .replace(/Ç/g, "C");
   let   match = value.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (match) return isoDate(Number(match[1]), Number(match[2]), Number(match[3]));
   match = value.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
@@ -62,15 +111,15 @@ function tryParseFlexible(raw: string): string | null {
   if (match) return isoDate(Number(match[3]), Number(match[1]), Number(match[2]));
   match = value.match(/^(\d{8})$/);
   if (match) return parseAamvaDate(match[1]);
-  match = value.match(/^([A-Z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$/);
+  match = value.match(/^([A-Z]{3,12})\s+(\d{1,2}),?\s+(\d{4})$/);
   if (match) {
-    const month = MONTHS[match[1].slice(0, 3)];
+    const month = monthNumber(match[1]);
     if (!month) return null;
     return isoDate(Number(match[3]), month, Number(match[2]));
   }
-  match = value.match(/^(\d{1,2})\s+([A-Z]{3,9})\s+(\d{4})$/);
+  match = value.match(/^(\d{1,2})\s+([A-Z]{3,12})\s+(\d{4})$/);
   if (match) {
-    const month = MONTHS[match[2].slice(0, 3)];
+    const month = monthNumber(match[2]);
     if (!month) return null;
     return isoDate(Number(match[3]), month, Number(match[1]));
   }

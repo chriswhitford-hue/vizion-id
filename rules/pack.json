@@ -285,13 +285,14 @@
       "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
-        "description": "1 letter + 12 digits",
+        "description": "13 characters: 1 letter + 12 digits before July 31, 2024, or any 13-character number after",
         "patterns": [
-          "^[A-Z]\\d{12}$"
+          "^[A-Z0-9]{13}$"
         ],
         "examples": {
           "valid": [
-            "D847291635184"
+            "D847291635184",
+            "K7M2Q9R4T8W1X"
           ],
           "invalid": [
             "847291635184",
@@ -299,7 +300,7 @@
           ]
         }
       },
-      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Confirm against the current jurisdiction card design when a format changes.",
+      "notes": "Driver license / ID number shape published by NTSI, normalized with spaces and hyphens removed. Florida stopped encoding the surname and birth date on July 31, 2024 and now issues a random 13-character number. The Soundex check applies only to the older letter-plus-digits shape issued before that date.",
       "jurisdictionSubfilePrefix": "ZF",
       "dlEncodingRule": "FL_LEGACY_PRE_2024_07_31"
     },
@@ -1429,13 +1430,14 @@
       "maxValidityYears": 10,
       "frontPhotoAllowed": true,
       "documentNumber": {
-        "description": "12 characters beginning with 1–7 letters",
+        "description": "12 characters; short names are padded with asterisks",
         "patterns": [
-          "^(?=.{12}$)[A-Z]{1,7}[A-Z0-9]+$"
+          "^(?=.{12}$)[A-Z*][A-Z0-9*]{11}$"
         ],
         "examples": {
           "valid": [
-            "WDL8472916AB"
+            "WDL8472916AB",
+            "DOE**JA8471K"
           ],
           "invalid": [
             "847291635184",

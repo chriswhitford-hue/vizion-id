@@ -118,7 +118,7 @@ function identityFromElements(elements: Record<string, string>): BackIdentity {
 const PHONE_COMPLIANCE = ["@\r\n\x1e\r", "@\n\x1e\r", "@\n\x1e\n", "@\n\x1c\r", "@\r\x1e\r", "@\n\x1e"];
 
 export function parseAamva(payload: string): AamvaParse | null {
-  const text = payload.replace(/^\uFEFF/, "");
+  const text = payload.replace(/^\uFEFF/, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c]+$/g, "");
   if (!/ANSI|AAMVA/.test(text)) return null;
   const headerAt = text.slice(0, 48).search(/ANSI |AAMVA|ANSI/);
   if (headerAt < 0) return null;
