@@ -481,6 +481,63 @@ describe("front-to-back cross reference", () => {
     expect(result.checks.find((item) => item.id === "front-last-name")?.severity).toBe("minor");
     expect(result.verdict).toBe("REVIEW");
   });
+
+  it("passes unlabeled, garbled, and OCR-confused front text when the person matches", () => {
+    const verify = (frontText: string) => verifyDocument({ payload, asOf: AS_OF, rules, frontText });
+    const unlabeled = verify(["NORTH CAROLINA", "FELLWORTH, JORDAN", "04/02/1990", "506918473", "RALEIGH NC 27601"].join("\n"));
+    expect(unlabeled.verdict, unlabeled.cashierMessage).toBe("PASS");
+    expect(unlabeled.checks.find((item) => item.id === "front-corroboration")?.detail).toMatch(/FELLWORTH/);
+    expect(unlabeled.checks.find((item) => item.id === "front-corroboration")?.detail).toMatch(/1990-04-02/);
+    expect(unlabeled.checks.find((item) => item.id === "front-corroboration")?.detail).toMatch(/506918473/);
+    expect(unlabeled.cashierMessage).toMatch(/FELLWORTH/);
+
+    const partial = verify(["LAST: Fellworth", "JORDAN", "04021990"].join("\n"));
+    expect(partial.verdict, partial.cashierMessage).toBe("PASS");
+    expect(partial.checks.find((item) => item.id === "front-dob")?.status).toBe("pass");
+
+    const garbled = verify(["L4ST Fellworth", "FN J0rdan", "D0B: 04 02 1990", "No. 5O6918473"].join("\n"));
+    expect(garbled.verdict, garbled.cashierMessage).toBe("PASS");
+    expect(garbled.checks.find((item) => item.id === "front-document-number")?.status).toBe("pass");
+
+    for (const dobLine of ["04/02/1990", "04-02-1990", "04 02 1990", "1990-04-02", "02 APR 1990", "April 2, 1990", "04021990", "O4/O2/I990"]) {
+      const dated = verify(["FELLW0RTH", "JORDAN", dobLine, "5O69I8473"].join("\n"));
+      expect(dated.verdict, `${dobLine} ${dated.cashierMessage}`).toBe("PASS");
+      expect(dated.checks.find((item) => item.id === "front-dob")?.status, dobLine).toBe("pass");
+    }
+
+    const nameAndNumber = verify(["Jordan Fellworth", "506918473"].join("\n"));
+    expect(nameAndNumber.verdict, nameAndNumber.cashierMessage).toBe("PASS");
+    expect(nameAndNumber.checks.find((item) => item.id === "front-dob")).toBeUndefined();
+  });
+
+  it("flags unlabeled front text that contradicts the barcode or confirms nothing", () => {
+    const verify = (frontText: string) => verifyDocument({ payload, asOf: AS_OF, rules, frontText });
+    const wrongDob = verify(["FELLWORTH", "JORDAN", "01/15/1985", "506918473"].join("\n"));
+    expect(wrongDob.verdict).toBe("FAIL");
+    expect(wrongDob.checks.find((item) => item.id === "front-dob")?.status).toBe("fail");
+    expect(wrongDob.cashierMessage).toMatch(/1985-01-15/);
+    expect(wrongDob.cashierMessage).toMatch(/1990-04-02/);
+
+    const wrongNumber = verify(["FELLWORTH", "JORDAN", "04/02/1990", "506918474"].join("\n"));
+    expect(wrongNumber.verdict).toBe("FAIL");
+    expect(wrongNumber.checks.find((item) => item.id === "front-document-number")?.status).toBe("fail");
+    expect(wrongNumber.checks.find((item) => item.id === "front-document-number")?.detail).toMatch(/506918474/);
+
+    const wrongName = verify(["JOHN SMITH", "04/02/1990", "506918473"].join("\n"));
+    expect(wrongName.verdict).toBe("FAIL");
+    expect(wrongName.checks.find((item) => item.id === "front-name")?.detail).toMatch(/JOHN SMITH/);
+
+    for (const frontText of ["", "   ", "@@@ ###", "Thank you for shopping. Receipt 100."]) {
+      const result = verify(frontText);
+      expect(result.verdict, JSON.stringify(frontText)).toBe("REVIEW");
+      expect(result.checks.find((item) => item.id === "front-corroboration")?.status).toBe("warn");
+      expect(result.cashierMessage).toMatch(/REVIEW/);
+    }
+
+    const barcodeOnly = verifyDocument({ payload, asOf: AS_OF, rules });
+    expect(barcodeOnly.verdict).toBe("PASS");
+    expect(barcodeOnly.checks.some((item) => item.id === "front-corroboration")).toBe(false);
+  });
 });
 
 describe("detection upgrades", () => {

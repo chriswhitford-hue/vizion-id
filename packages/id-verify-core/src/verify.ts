@@ -3,6 +3,7 @@ import { parseAamva } from "./aamva/parse.js";
 import { hairColorStatus, isSentinel, weightPounds } from "./descriptors.js";
 import { addYearsIso, ageBracket, ageOn, daysBetween, parseAamvaDateDetailed, todayIso, yearsBetween, type AamvaDateOrder } from "./dates.js";
 import { isInePayload, isMilitaryPayload, parseIne, parseMilitary } from "./docs/special.js";
+import { corroborateFrontText } from "./front/corroborate.js";
 import { frontHasData, mergeFront } from "./front/parseText.js";
 import { matchFrontToBack } from "./front/match.js";
 import { countryStatus } from "./iso3166.js";
@@ -213,17 +214,26 @@ function messageFor(verdict: VerifyResult["verdict"], checks: Check[], threshold
   }
   if (failed.has("age-threshold")) return `UNDER ${threshold} — do not complete an age-restricted sale.`;
   if (failed.has("expiration")) return "EXPIRED DOCUMENT — do not accept it for age verification.";
-  if (frontFail) return "FAIL — the front of the card does not match the barcode. Hold the sale for a manager. This is a review flag, not an accusation.";
+  if (frontFail) {
+    const specific = checks.find((item) => item.id === "front-corroboration" && item.status === "fail")
+      ?? checks.find((item) => item.status === "fail" && item.id.startsWith("front-"));
+    const base = "FAIL — the front of the card does not match the barcode. Hold the sale for a manager. This is a review flag, not an accusation.";
+    return specific ? `${base} ${specific.detail}` : base;
+  }
   if (checks.some((item) => item.id === "document-recognized" && item.status !== "pass")) return "REVIEW — this scan was not recognized. Rescan the barcode or MRZ.";
   if (verdict === "FAIL") return "FAIL — the scan is not consistent with a genuine document. Ask for another ID or a manager. This flags the document for review; it does not accuse the customer.";
   const code39 = checks.find((item) => item.id === "military-code39" && item.status === "warn");
   if (verdict === "REVIEW" && code39) return code39.detail;
   if (verdict === "REVIEW") {
+    const front = checks.find((item) => item.id === "front-corroboration" && item.status === "warn");
     const tip = checks.find((item) => item.id === "nc-polycarbonate");
     const base = "REVIEW — compare the card visually before accepting it.";
+    if (front) return `${base} ${front.detail}`;
     return tip ? `${base} ${tip.detail}` : base;
   }
-  return `${threshold}+ PASS — engine checks cleared. Match the person to the photo on the card.`;
+  const matched = checks.find((item) => item.id === "front-corroboration" && item.status === "pass");
+  const base = `${threshold}+ PASS — engine checks cleared. Match the person to the photo on the card.`;
+  return matched ? `${base} ${matched.detail}` : base;
 }
 
 function emptyResult(rules: RulesPack, threshold: number, asOf: string, checks: Check[], extras?: Partial<VerifyResult>): VerifyResult {
@@ -664,15 +674,23 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
         : "Front photo capture stays off for U.S. military identification under 18 U.S.C. § 701. Age is taken from the barcode only.",
     }));
   } else if (toggleEnabled(rules, "frontCrossReference")) {
-    if (frontHasData(front)) {
-      checks.push(...matchFrontToBack(fields, front, rules, {
-        lastName: parsed.elements.DDE,
-        firstName: parsed.elements.DDF,
-        middleName: parsed.elements.DDG,
-      }));
-    }
-    else if (input.frontText?.trim()) {
-      checks.push(makeCheck({ id: "front-text", status: "warn", severity: "minor", kind: "front", title: "Front text", detail: "Front text did not contain labeled fields to compare. Paste OCR lines such as LAST:, DOB:, and DL: or enter the fields directly." }));
+    const truncation = {
+      lastName: parsed.elements.DDE,
+      firstName: parsed.elements.DDF,
+      middleName: parsed.elements.DDG,
+    };
+    const labeled = frontHasData(front) ? matchFrontToBack(fields, front, rules, truncation) : [];
+    checks.push(...labeled);
+    if (typeof input.frontText === "string" && (input.frontText.trim() || !labeled.length)) {
+      const guided = corroborateFrontText(fields, input.frontText, rules, truncation);
+      const seen = new Set(checks.map((item) => item.id));
+      const labeledIssue = labeled.some((item) => item.status !== "pass");
+      for (const item of guided) {
+        if (seen.has(item.id)) continue;
+        if (labeledIssue && item.id === "front-corroboration" && item.status === "pass") continue;
+        checks.push(item);
+        seen.add(item.id);
+      }
     }
     if (input.frontImageSupplied) {
       checks.push(makeCheck({ id: "image-discarded", status: "pass", kind: "privacy", title: "Image retention", detail: "The front image was used only in memory for field extraction and was not stored." }));

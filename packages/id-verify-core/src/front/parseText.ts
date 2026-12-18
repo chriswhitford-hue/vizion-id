@@ -1,7 +1,13 @@
 import type { FrontFields } from "../types.js";
 
+function labelKey(label: string): string {
+  const raw = label.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!/[A-Z]/.test(raw)) return raw;
+  return raw.replace(/0/g, "O").replace(/1/g, "I").replace(/5/g, "S").replace(/8/g, "B").replace(/2/g, "Z").replace(/6/g, "G");
+}
+
 function assign(fields: FrontFields, label: string, value: string): void {
-  const key = label.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const key = labelKey(label);
   const text = value.trim();
   if (!text) return;
   const given = () => {

@@ -3,7 +3,7 @@ import { parseFlexibleDate } from "../dates.js";
 import { canonicalJurisdiction, type RulesPack } from "../rules/load.js";
 import type { BackIdentity, Check, FrontFields } from "../types.js";
 
-const CONFUSABLE = [new Set(["0", "O"]), new Set(["1", "I", "L"]), new Set(["5", "S"]), new Set(["8", "B"]), new Set(["2", "Z"]), new Set(["6", "G"])];
+const CONFUSABLE = [new Set(["0", "O", "Q"]), new Set(["1", "I", "L"]), new Set(["5", "S"]), new Set(["8", "B"]), new Set(["2", "Z"]), new Set(["6", "G"])];
 
 const STREET: Record<string, string> = {
   STREET: "ST", AVENUE: "AVE", BOULEVARD: "BLVD", ROAD: "RD", DRIVE: "DR", LANE: "LN",
@@ -27,6 +27,12 @@ export function classifyDiff(left: string, right: string): "equal" | "ocr" | "mi
 export function normalizePersonName(value: string): string {
   return value
     .toUpperCase()
+    .replace(/0/g, "O")
+    .replace(/1/g, "I")
+    .replace(/5/g, "S")
+    .replace(/8/g, "B")
+    .replace(/2/g, "Z")
+    .replace(/6/g, "G")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .replace(/[.'’,]/g, " ")
@@ -84,7 +90,7 @@ function truncatedPrefix(left: string, right: string, flag: string | null | unde
   return a.startsWith(b) || b.startsWith(a);
 }
 
-function compareNames(left: string, right: string, allowInitial: boolean, truncated = false): "equal" | "ocr" | "edit" | "mismatch" {
+export function comparePersonName(left: string, right: string, allowInitial = false, truncated = false): "equal" | "ocr" | "edit" | "mismatch" {
   const a = normalizePersonName(left);
   const b = normalizePersonName(right);
   if (a === b) return "equal";
@@ -112,23 +118,24 @@ export function matchFrontToBack(back: BackIdentity, front: FrontFields, rules: 
   };
 
   if (front.firstName) {
-    const outcome = compareNames(back.firstName, front.firstName, false, truncatedPrefix(back.firstName, front.firstName, truncation?.firstName));
+    const outcome = comparePersonName(back.firstName, front.firstName, false, truncatedPrefix(back.firstName, front.firstName, truncation?.firstName));
     if (outcome === "equal") add("front-first-name", "Front first name", "pass", "info", "First name matches the barcode after case and punctuation normalization.");
-    else if (outcome === "ocr" || outcome === "edit") add("front-first-name", "Front first name", "warn", "minor", "First name matches aside from one character that OCR often drops or confuses. Compare the printed name.");
+    else if (outcome === "ocr") add("front-first-name", "Front first name", "pass", "info", "First name matches the barcode after reading characters OCR often confuses.");
+    else if (outcome === "edit") add("front-first-name", "Front first name", "warn", "minor", "First name matches aside from one character that OCR often drops or confuses. Compare the printed name.");
     else add("front-first-name", "Front first name", "warn", "major", "First name on the front does not match the barcode. Compare the card visually.");
   }
 
   if (front.middleName && back.middleName) {
-    const outcome = compareNames(back.middleName, front.middleName, true, truncatedPrefix(back.middleName, front.middleName, truncation?.middleName));
-    if (outcome === "equal") add("front-middle-name", "Front middle name", "pass", "info", "Middle name or initial matches the barcode.");
-    else if (outcome === "ocr" || outcome === "edit") add("front-middle-name", "Front middle name", "warn", "minor", "Middle name matches aside from OCR look-alike characters.");
+    const outcome = comparePersonName(back.middleName, front.middleName, true, truncatedPrefix(back.middleName, front.middleName, truncation?.middleName));
+    if (outcome === "equal" || outcome === "ocr") add("front-middle-name", "Front middle name", "pass", "info", "Middle name or initial matches the barcode.");
+    else if (outcome === "edit") add("front-middle-name", "Front middle name", "warn", "minor", "Middle name matches aside from one character that OCR often drops. Compare the printed name.");
     else add("front-middle-name", "Front middle name", "warn", "minor", "Middle name on the front does not match the barcode.");
   }
 
   if (front.lastName) {
-    const outcome = compareNames(back.lastName, front.lastName, false, truncatedPrefix(back.lastName, front.lastName, truncation?.lastName));
+    const outcome = comparePersonName(back.lastName, front.lastName, false, truncatedPrefix(back.lastName, front.lastName, truncation?.lastName));
     if (outcome === "equal") add("front-last-name", "Front last name", "pass", "info", "Last name matches the barcode.");
-    else if (outcome === "ocr") add("front-last-name", "Front last name", "warn", "major", "Last name matches aside from OCR look-alike characters. Compare the printed name before accepting the card.");
+    else if (outcome === "ocr") add("front-last-name", "Front last name", "pass", "info", "Last name matches the barcode after reading characters OCR often confuses.");
     else if (outcome === "edit") add("front-last-name", "Front last name", "warn", "minor", "Last name differs by one character, which is consistent with an OCR drop or look-alike. Compare the printed name.");
     else if (normalizePersonName(back.lastName).length >= 5 && normalizePersonName(front.lastName).length >= 5) add("front-last-name", "Front last name", "warn", "major", "Last name on the front does not match the barcode. Compare both sides visually before accepting the card.");
     else add("front-last-name", "Front last name", "fail", "critical", "Last name on the front does not match the barcode. Hold the sale for a manager and compare both sides. This is a review flag, not an accusation.");
@@ -141,12 +148,11 @@ export function matchFrontToBack(back: BackIdentity, front: FrontFields, rules: 
       add(id, title, "warn", "major", `${title} could not be read as a calendar date on one side. Compare the printed date.`, critical);
       return;
     }
-    if (parsed.iso === backIso && !parsed.ocrAdjusted) {
-      add(id, title, "pass", "info", `${title} matches the barcode.`);
-      return;
-    }
-    if (parsed.iso === backIso && parsed.ocrAdjusted) {
-      add(id, title, "warn", critical ? "major" : "minor", `${title} matches after resolving characters that OCR often confuses. Confirm the printed date by eye.`);
+    if (parsed.iso === backIso) {
+      const detail = parsed.ocrAdjusted
+        ? `${title} matches the barcode after reading characters OCR often confuses.`
+        : `${title} matches the barcode.`;
+      add(id, title, "pass", "info", detail);
       return;
     }
     const detail = critical

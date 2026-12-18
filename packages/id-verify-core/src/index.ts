@@ -5,6 +5,7 @@ export type { StandardLicenseInput } from "./aamva/build.js";
 export { parseAamva } from "./aamva/parse.js";
 export { buildDodCode39, buildDodPdf417, buildIneBarcode, buildMilitaryBarcode, isMilitaryPayload, parseIne, parseMilitary } from "./docs/special.js";
 export { extractFrontFromImage, getLocalOcr, registerLocalOcr } from "./front/ocr.js";
+export { corroborateFrontText } from "./front/corroborate.js";
 export { matchFrontToBack } from "./front/match.js";
 export { frontHasData, mergeFront, parseFrontText } from "./front/parseText.js";
 export { buildTd1, buildTd2, buildTd3, checkDigit, parseMrz } from "./mrz/mrz.js";

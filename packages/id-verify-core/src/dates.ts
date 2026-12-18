@@ -47,14 +47,18 @@ const MONTHS: Record<string, number> = {
 };
 
 function ocrDateDigits(value: string): string {
-  return value.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
+  return value.toUpperCase().replace(/[OQ]/g, "0").replace(/[IL|]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
 }
 
 function tryParseFlexible(raw: string): string | null {
   const value = raw.trim().toUpperCase();
-  let match = value.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  let   match = value.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (match) return isoDate(Number(match[1]), Number(match[2]), Number(match[3]));
   match = value.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (match) return isoDate(Number(match[3]), Number(match[1]), Number(match[2]));
+  match = value.match(/^(\d{4})\s+(\d{1,2})\s+(\d{1,2})$/);
+  if (match) return isoDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  match = value.match(/^(\d{1,2})\s+(\d{1,2})\s+(\d{4})$/);
   if (match) return isoDate(Number(match[3]), Number(match[1]), Number(match[2]));
   match = value.match(/^(\d{8})$/);
   if (match) return parseAamvaDate(match[1]);
@@ -63,6 +67,12 @@ function tryParseFlexible(raw: string): string | null {
     const month = MONTHS[match[1].slice(0, 3)];
     if (!month) return null;
     return isoDate(Number(match[3]), month, Number(match[2]));
+  }
+  match = value.match(/^(\d{1,2})\s+([A-Z]{3,9})\s+(\d{4})$/);
+  if (match) {
+    const month = MONTHS[match[2].slice(0, 3)];
+    if (!month) return null;
+    return isoDate(Number(match[3]), month, Number(match[1]));
   }
   return null;
 }
