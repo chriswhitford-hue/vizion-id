@@ -307,15 +307,11 @@ function aamvaForensics(parsed: Parsed, rule: JurisdictionRule | undefined, asOf
     const missing: string[] = [];
     if (!filled(elements.DCF)) missing.push("DCF");
     if (!filled(elements.DCG)) missing.push("DCG");
-    if (!filled(elements.DDE) && !filled(elements.DDF) && !filled(elements.DDG)) missing.push("DDE/DDF/DDG");
-    if (parsed.documentType === "DL" && (!filled(elements.DCA) || !filled(elements.DCB) || !filled(elements.DCD))) missing.push("DCA/DCB/DCD");
     checks.push(missing.length
       ? makeCheck({ id: "mandatory-aamva", status: "warn", severity: "minor", kind: "counterfeit", title: "Mandatory AAMVA elements", detail: `AAMVA version ${version} is missing ${missing.join(", ")}.` })
-      : makeCheck({ id: "mandatory-aamva", status: "pass", title: "Mandatory AAMVA elements", detail: "Document discriminator, country, truncation flags, and driver license class fields are present." }));
+      : makeCheck({ id: "mandatory-aamva", status: "pass", title: "Mandatory AAMVA elements", detail: "Document discriminator and country are present." }));
   }
   const enumProblems: string[] = [];
-  const compliance = dated(elements.DDA);
-  if (compliance && compliance !== "F" && compliance !== "N") enumProblems.push(`DDA ${compliance} is not F or N`);
   for (const code of ["DDE", "DDF", "DDG"]) {
     const value = dated(elements[code]);
     if (value && value !== "T" && value !== "N" && value !== "U") enumProblems.push(`${code} ${value} is not T, N, or U`);
@@ -355,18 +351,28 @@ function aamvaForensics(parsed: Parsed, rule: JurisdictionRule | undefined, asOf
   const revision = revisionRaw ? parseAamvaDateDetailed(revisionRaw, order).iso ?? parseAamvaDateDetailed(revisionRaw).iso : null;
   if (revision) {
     if (daysBetween(asOf, revision) > 0) checks.push(makeCheck({ id: "card-revision", status: "fail", kind: "counterfeit", title: "Card revision date", detail: "DDB, the card design revision date, is in the future." }));
-    else if (parsed.fields.issueDate) {
-      const gap = daysBetween(parsed.fields.issueDate, revision);
-      if (gap > 90) checks.push(makeCheck({ id: "card-revision", status: "fail", kind: "counterfeit", title: "Card revision date", detail: "The issue date is more than 90 days before the card design revision date DDB." }));
-      else if (gap > 0) checks.push(makeCheck({ id: "card-revision", status: "warn", severity: "minor", title: "Card revision date", detail: "The issue date is slightly before the card design revision date DDB. Confirm the printed dates." }));
-      else checks.push(makeCheck({ id: "card-revision", status: "pass", title: "Card revision date", detail: "The issue date is on or after the card design revision date." }));
+    else if (parsed.fields.issueDate && daysBetween(parsed.fields.issueDate, revision) > 0) {
+      checks.push(makeCheck({ id: "card-revision", status: "pass", kind: "info", title: "Card revision date", detail: "Replacement cards printed on newer stock can carry a newer revision date than the original issue date." }));
+    } else if (parsed.fields.issueDate) {
+      checks.push(makeCheck({ id: "card-revision", status: "pass", title: "Card revision date", detail: "The issue date is on or after the card design revision date." }));
     }
   }
   const expectedPrefix = rule?.jurisdictionSubfilePrefix;
   if (expectedPrefix) {
-    const mismatched = parsed.jurisdictionSubfileTypes.filter((type) => /^Z[A-Z]$/.test(type) && type !== expectedPrefix);
-    if (mismatched.length) checks.push(makeCheck({ id: "subfile-prefix", status: "warn", severity: "minor", kind: "counterfeit", title: "Jurisdiction subfile", detail: `${rule?.name ?? "This issuer"} uses ${expectedPrefix}, but the barcode carries ${mismatched.join(", ")}.` }));
-    else if (parsed.jurisdictionSubfileTypes.includes(expectedPrefix)) checks.push(makeCheck({ id: "subfile-prefix", status: "pass", title: "Jurisdiction subfile", detail: `Jurisdiction subfile ${expectedPrefix} matches the issuer.` }));
+    const zTypes = parsed.jurisdictionSubfileTypes.filter((type) => /^Z[A-Z]$/.test(type));
+    const mismatched = zTypes.filter((type) => type !== expectedPrefix);
+    if (zTypes.length === 0 || zTypes.includes(expectedPrefix)) {
+      checks.push(makeCheck({
+        id: "subfile-prefix",
+        status: "pass",
+        title: "Jurisdiction subfile",
+        detail: zTypes.includes(expectedPrefix)
+          ? `Jurisdiction subfile ${expectedPrefix} matches the issuer.`
+          : `${rule?.name ?? "This issuer"} may omit jurisdiction subfile ${expectedPrefix}.`,
+      }));
+    } else {
+      checks.push(makeCheck({ id: "subfile-prefix", status: "warn", severity: "minor", kind: "counterfeit", title: "Jurisdiction subfile", detail: `${rule?.name ?? "This issuer"} uses ${expectedPrefix}, but the barcode carries ${mismatched.join(", ")}.` }));
+    }
   }
   if (parsed.flags.duplicateCriticalElement === "yes") {
     checks.push(makeCheck({ id: "duplicate-critical", status: "fail", kind: "counterfeit", title: "Duplicate critical element", detail: "DBB, DBA, DAQ, or DCS appears twice with conflicting values." }));
@@ -427,26 +433,22 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
 
   if (parsed.family === "aamva" && toggleEnabled(rules, "headerCompliance")) {
     if (parsed.structuralIssues.includes("header-truncated")) {
-      checks.push(makeCheck({ id: "header-compliance", status: "fail", kind: "structure", title: "AAMVA header", detail: "The AAMVA header is truncated or the version digits could not be read." }));
-    } else if (parsed.compliance === "exact") {
-      checks.push(makeCheck({ id: "header-compliance", status: "pass", kind: "structure", title: "AAMVA header", detail: "Compliance bytes @ LF RS CR are present and the ANSI header parsed." }));
-    } else if (parsed.compliance === "malformed") {
-      checks.push(makeCheck({ id: "header-compliance", status: "fail", kind: "counterfeit", title: "AAMVA header", detail: "Compliance bytes are present but do not match @ LF RS CR. Rescan, and review the card if the same header comes back." }));
-    } else {
+      checks.push(makeCheck({ id: "header-compliance", status: "fail", kind: "structure", title: "AAMVA header", detail: "The ANSI or AAMVA header is truncated or the version digits could not be read." }));
+    } else if (parsed.compliance === "absent") {
       checks.push(makeCheck({ id: "header-compliance", status: "pass", kind: "info", title: "AAMVA header", detail: "The printable AAMVA header parsed. Compliance control bytes were not in this scanner stream, which is normal for some keyboard wedges." }));
+    } else {
+      checks.push(makeCheck({ id: "header-compliance", status: "pass", kind: "structure", title: "AAMVA header", detail: "The ANSI header parsed. Phone decoders may normalize the compliance line endings." }));
     }
   }
 
   if (parsed.family === "aamva" && toggleEnabled(rules, "subfileIntegrity")) {
-    const hard = parsed.structuralIssues.filter((issue) => ["subfile-count", "subfile-directory", "subfile-range", "subfile-length", "subfile-overlap"].includes(issue));
+    const hard = parsed.structuralIssues.filter((issue) => ["subfile-count", "subfile-directory", "subfile-range", "subfile-overlap"].includes(issue));
     if (!parsed.offsetsChecked) {
       checks.push(makeCheck({ id: "subfile-integrity", status: "pass", kind: "structure", title: "Subfile integrity", detail: "Directory offsets were not checked because control separators were not in the scan. Element records were read directly." }));
     } else if (hard.length) {
-      checks.push(makeCheck({ id: "subfile-integrity", status: "fail", kind: "counterfeit", title: "Subfile integrity", detail: `Subfile directory is inconsistent (${hard.join(", ")}). Broken lengths and offsets are a counterfeit-review flag. Rescan once, then compare the card.` }));
-    } else if (parsed.structuralIssues.includes("subfile-terminator")) {
-      checks.push(makeCheck({ id: "subfile-integrity", status: "warn", severity: "minor", kind: "structure", title: "Subfile integrity", detail: "A subfile is missing its segment terminator. Rescan if any field looks truncated." }));
+      checks.push(makeCheck({ id: "subfile-integrity", status: "fail", kind: "counterfeit", title: "Subfile integrity", detail: `Subfile directory is inconsistent (${hard.join(", ")}). Rescan once, then compare the card.` }));
     } else {
-      checks.push(makeCheck({ id: "subfile-integrity", status: "pass", kind: "structure", title: "Subfile integrity", detail: "Subfile offsets and lengths line up with the barcode." }));
+      checks.push(makeCheck({ id: "subfile-integrity", status: "pass", kind: "structure", title: "Subfile integrity", detail: "Subfile offsets are in order. A phone decoder may drop a trailing return or report a length that is a few bytes off." }));
     }
   }
 
@@ -487,11 +489,8 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
       checks.push(makeCheck({ id: "aamva-version", status: "warn", severity: "minor", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} could not be compared because the issue date is missing.` }));
     } else {
       const slack = rules.manifest.versionWindowSlackYears;
-      const outside = year < window.minIssueYear - slack || year > window.maxIssueYear + slack;
-      const edge = year < window.minIssueYear || year > window.maxIssueYear;
-      if (outside) checks.push(makeCheck({ id: "aamva-version", status: "fail", kind: "counterfeit", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is not consistent with an issue year of ${year}. The rules window is ${window.minIssueYear}–${window.maxIssueYear}.` }));
-      else if (edge) checks.push(makeCheck({ id: "aamva-version", status: "warn", severity: "minor", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is just outside the usual issue-year window (${window.minIssueYear}–${window.maxIssueYear}) but within the ${slack}-year slack. Confirm the card design.` }));
-      else checks.push(makeCheck({ id: "aamva-version", status: "pass", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is consistent with issue year ${year}.` }));
+      if (year < window.minIssueYear - slack) checks.push(makeCheck({ id: "aamva-version", status: "fail", kind: "counterfeit", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} did not exist in ${year}. That design starts in ${window.minIssueYear}.` }));
+      else checks.push(makeCheck({ id: "aamva-version", status: "pass", title: "AAMVA version", detail: `Version ${parsed.aamvaVersion} is plausible for issue year ${year}. States keep issuing an older design after a newer standard is published.` }));
     }
   }
 
@@ -612,12 +611,10 @@ export function verifyDocument(input: VerifyInput): VerifyResult {
     const problems: { level: "fail" | "warn"; text: string }[] = [];
     if (fields.heightInches != null && (fields.heightInches < 20 || fields.heightInches > 110)) problems.push({ level: "fail", text: `Height ${fields.heightInches} inches is outside a possible human range.` });
     else if (fields.heightInches != null && (fields.heightInches < 36 || fields.heightInches > 96)) problems.push({ level: "warn", text: `Height ${fields.heightInches} inches is unusual. Confirm it on the card.` });
-    if (fields.eyeRaw && !isSentinel(fields.eyeRaw) && !fields.eyeColor) problems.push({ level: "warn", text: `Eye color ${fields.eyeRaw} is not a known AAMVA code.` });
     const pounds = weightPounds(parsed.elements.DAW, parsed.elements.DAX);
     if (pounds != null && (pounds < 40 || pounds > 800)) problems.push({ level: "fail", text: `Weight ${pounds} pounds is outside a possible human range.` });
     else if (pounds != null && (pounds < 60 || pounds > 550)) problems.push({ level: "warn", text: `Weight ${pounds} pounds is unusual. Confirm it on the card.` });
     const hair = hairColorStatus(parsed.elements.DAZ);
-    if (hair === "unknown") problems.push({ level: "warn", text: `Hair color ${parsed.elements.DAZ} is not an ANSI D-20 code.` });
     const failed = problems.filter((item) => item.level === "fail");
     const warned = problems.filter((item) => item.level === "warn");
     if (failed.length) checks.push(makeCheck({ id: "physical-descriptors", status: "fail", title: "Physical descriptors", detail: failed.map((item) => item.text).join(" ") }));

@@ -1,6 +1,6 @@
 export { ageBracket, ageOn, formatAamvaDate, parseAamvaDate, parseFlexibleDate, shiftIso, todayIso } from "./dates.js";
 export { encodingAlignedNumber, simplifiedSoundex } from "./aamva/dlEncoding.js";
-export { buildAamvaBarcode, buildStandardLicense, withBrokenSubfileLength, withMalformedCompliance } from "./aamva/build.js";
+export { buildAamvaBarcode, buildStandardLicense, withBrokenSubfileLength, withImpossibleSubfileOffset, withMalformedCompliance } from "./aamva/build.js";
 export type { StandardLicenseInput } from "./aamva/build.js";
 export { parseAamva } from "./aamva/parse.js";
 export { buildDodCode39, buildDodPdf417, buildIneBarcode, buildMilitaryBarcode, isMilitaryPayload, parseIne, parseMilitary } from "./docs/special.js";

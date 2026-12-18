@@ -973,7 +973,7 @@
     ],
     "aliases": [],
     "aamvaAbbr": "NC",
-    "maxValidityYears": 8,
+    "maxValidityYears": 9,
     "frontPhotoAllowed": true,
     "documentNumber": {
       "description": "1–12 digits",

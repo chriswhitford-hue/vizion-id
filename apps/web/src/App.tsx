@@ -68,23 +68,36 @@ function Verdict({ result, gate, gateCode }: { result: ScanResult | null; gate: 
       </section>
     );
   }
+  const flagged = result.verdict === "PASS" ? [] : result.checks.filter((check) => check.status !== "pass");
   return (
-    <section className={`banner ${result.verdict.toLowerCase()}`} data-audit={result.auditId ?? ""}>
-      <p className="kicker">Detected</p>
-      <p className="detected" data-testid="detected-document">{result.documentTypeLabel}</p>
-      <p className="detected-jurisdiction" data-testid="detected-jurisdiction">{result.jurisdiction ? `${result.jurisdiction.name} · ${result.jurisdiction.code}` : "Issuing jurisdiction was not read"}</p>
-      <h2 data-testid="verdict">{result.verdict}</h2>
-      <p data-testid="cashier-message">{result.cashierMessage}</p>
-      <dl className="facts">
-        <div><dt>Age</dt><dd>{result.age ?? "—"}</dd></div>
-        <div><dt>{result.ageThreshold}+</dt><dd>{result.meetsAgeRequirement == null ? "—" : result.meetsAgeRequirement ? "Yes" : "No"}</dd></div>
-        <div><dt>Expiration</dt><dd>{result.expiration}</dd></div>
-        <div><dt>Confidence</dt><dd>{result.confidence}</dd></div>
-        <div><dt>Issuer</dt><dd>{result.jurisdiction?.name ?? "—"}</dd></div>
-        <div><dt>Document</dt><dd>{result.summary.documentNumber || "—"}</dd></div>
-      </dl>
-      <p className="privacy">Match the person to the photo on the card. VIZION ID does not capture or store ID images.</p>
-    </section>
+    <>
+      <section className={`banner ${result.verdict.toLowerCase()}`} data-audit={result.auditId ?? ""}>
+        <p className="kicker">Detected</p>
+        <p className="detected" data-testid="detected-document">{result.documentTypeLabel}</p>
+        <p className="detected-jurisdiction" data-testid="detected-jurisdiction">{result.jurisdiction ? `${result.jurisdiction.name} · ${result.jurisdiction.code}` : "Issuing jurisdiction was not read"}</p>
+        <h2 data-testid="verdict">{result.verdict}</h2>
+        <p data-testid="cashier-message">{result.cashierMessage}</p>
+        {flagged.length ? (
+          <ol className="flagged-checks" data-testid="flagged-checks">
+            {flagged.map((check) => (
+              <li key={check.id} data-status={check.status} data-testid={`flagged-${check.id}`}>
+                <strong>{check.title}</strong>
+                <p>{check.detail}</p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <dl className="facts">
+          <div><dt>Age</dt><dd>{result.age ?? "—"}</dd></div>
+          <div><dt>{result.ageThreshold}+</dt><dd>{result.meetsAgeRequirement == null ? "—" : result.meetsAgeRequirement ? "Yes" : "No"}</dd></div>
+          <div><dt>Expiration</dt><dd>{result.expiration}</dd></div>
+          <div><dt>Confidence</dt><dd>{result.confidence}</dd></div>
+          <div><dt>Issuer</dt><dd>{result.jurisdiction?.name ?? "—"}</dd></div>
+          <div><dt>Document</dt><dd>{result.summary.documentNumber || "—"}</dd></div>
+        </dl>
+        <p className="privacy">Match the person to the photo on the card. VIZION ID does not capture or store ID images.</p>
+      </section>
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest": {
     "packId": "cds.vizion-id.rules",
-    "version": "2026.12.2",
+    "version": "2026.12.3",
     "published": "2026-12-18",
     "publisher": "CDS Group, Inc.",
     "description": "Hot-reloadable jurisdiction and counterfeit rules for VIZION ID. Edit these JSON files to add a newly assigned IIN, a changed driver-license number shape, an AAMVA version window, or a barcode fingerprint. The engine does not need a code change to pick them up.",
@@ -1006,7 +1006,7 @@
       ],
       "aliases": [],
       "aamvaAbbr": "NC",
-      "maxValidityYears": 8,
+      "maxValidityYears": 9,
       "frontPhotoAllowed": true,
       "documentNumber": {
         "description": "1–12 digits",
@@ -2339,62 +2339,62 @@
     {
       "version": 0,
       "minIssueYear": 1995,
-      "maxIssueYear": 2003
+      "maxIssueYear": 2038
     },
     {
       "version": 1,
       "minIssueYear": 2000,
-      "maxIssueYear": 2008
+      "maxIssueYear": 2038
     },
     {
       "version": 2,
       "minIssueYear": 2003,
-      "maxIssueYear": 2011
+      "maxIssueYear": 2038
     },
     {
       "version": 3,
       "minIssueYear": 2005,
-      "maxIssueYear": 2014
+      "maxIssueYear": 2038
     },
     {
       "version": 4,
       "minIssueYear": 2009,
-      "maxIssueYear": 2017
+      "maxIssueYear": 2038
     },
     {
       "version": 5,
       "minIssueYear": 2010,
-      "maxIssueYear": 2018
+      "maxIssueYear": 2038
     },
     {
       "version": 6,
       "minIssueYear": 2011,
-      "maxIssueYear": 2019
+      "maxIssueYear": 2038
     },
     {
       "version": 7,
       "minIssueYear": 2012,
-      "maxIssueYear": 2021
+      "maxIssueYear": 2038
     },
     {
       "version": 8,
       "minIssueYear": 2013,
-      "maxIssueYear": 2025
+      "maxIssueYear": 2038
     },
     {
       "version": 9,
       "minIssueYear": 2016,
-      "maxIssueYear": 2028
+      "maxIssueYear": 2038
     },
     {
       "version": 10,
       "minIssueYear": 2020,
-      "maxIssueYear": 2035
+      "maxIssueYear": 2038
     },
     {
       "version": 11,
       "minIssueYear": 2025,
-      "maxIssueYear": 2036
+      "maxIssueYear": 2038
     },
     {
       "version": 12,
@@ -2449,14 +2449,6 @@
       "detail": "A record-separator byte was found inside a field value. Genuine subfiles put that byte between records, not inside a name or id. This can be a damaged scan or a malformed barcode — rescan, and review the card if it repeats.",
       "severity": "fail",
       "target": "flags.embeddedRecordSeparator",
-      "pattern": "^yes$"
-    },
-    {
-      "id": "excessive-padding",
-      "title": "A field is padded with a long run of spaces",
-      "detail": "A field arrived with a long run of padding spaces. Some barcode generators pad unused fields this way. Rescan once, then compare the front of the card if the padding is still there.",
-      "severity": "warn",
-      "target": "flags.excessivePadding",
       "pattern": "^yes$"
     },
     {

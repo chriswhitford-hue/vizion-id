@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildStandardLicense, buildTd3, getDefaultRules, withBrokenSubfileLength, type StandardLicenseInput } from "@cds/id-verify-core";
+import { buildStandardLicense, buildTd3, getDefaultRules, withImpossibleSubfileOffset, type StandardLicenseInput } from "@cds/id-verify-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { credentialsMatch, readAuthConfig, readSession, signSession } from "./auth.js";
 import { applyRules, createContext, dispatch, isPrivateHost, readRulesDirectory, safeStaticPath, watchRulesDirectory, writeRulesDirectory, type AppContext } from "./app.js";
@@ -250,12 +250,12 @@ describe("local API", () => {
     expect((result.body as { documentType: string }).documentType).toContain("PASSPORT");
   });
 
-  it("flags a broken subfile as a failure", async () => {
+  it("flags an impossible subfile offset as a failure", async () => {
     const ctx = createContext();
     const result = await post(ctx, "/api/v1/verify", {
       storeId: "cds-nc-charlotte",
       asOf: AS_OF,
-      payload: withBrokenSubfileLength(ncLicense()),
+      payload: withImpossibleSubfileOffset(ncLicense()),
     });
     const body = result.body as { verdict: string; checks: { id: string; status: string }[] };
     expect(body.verdict).toBe("FAIL");

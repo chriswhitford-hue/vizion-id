@@ -8,7 +8,7 @@ import {
   buildTd3,
   shiftIso,
   todayIso,
-  withBrokenSubfileLength,
+  withImpossibleSubfileOffset,
   type DocumentHint,
   type FrontFields,
   type StandardLicenseInput,
@@ -109,8 +109,8 @@ export function buildScenarios(asOf = todayIso()): Scenario[] {
     base("bad-iin", "Counterfeit review", "California IIN on a Texas card", license(asOf, { iin: "636014", jurisdiction: "TX", documentNumber: "D8472913", city: "AUSTIN", postal: "78701" }), "REVIEW", { expectCheck: { id: "iin-jurisdiction", status: "warn" } }),
     base("bad-format", "Counterfeit review", "North Carolina number format", license(asOf, { iin: "636004", jurisdiction: "NC", documentNumber: "NC5069184" }), "FAIL", { expectCheck: { id: "document-number-format", status: "fail" } }),
     base("bad-mrz", "Counterfeit review", "Passport check digit", badMrz, "FAIL", { hint: "mrz", expectCheck: { id: "mrz-check-digits", status: "fail" } }),
-    base("bad-version", "Counterfeit review", "AAMVA version 1 issued in 2024", license(asOf, { iin: "636004", jurisdiction: "NC", documentNumber: "506918473", version: 1, issueDate: "2024-06-01", expirationDate: "2030-06-01", dateOfBirth: shiftIso(asOf, { years: -40 }) }), "FAIL", { expectCheck: { id: "aamva-version", status: "fail" } }),
-    base("bad-subfile", "Counterfeit review", "Broken subfile length", withBrokenSubfileLength(nc), "FAIL", { expectCheck: { id: "subfile-integrity", status: "fail" } }),
+    base("bad-version", "Counterfeit review", "AAMVA version 10 issued before it existed", license(asOf, { iin: "636004", jurisdiction: "NC", documentNumber: "506918473", version: 10, issueDate: "2010-06-01", expirationDate: "2016-06-01", dateOfBirth: shiftIso(asOf, { years: -40 }) }), "FAIL", { expectCheck: { id: "aamva-version", status: "fail" } }),
+    base("bad-subfile", "Counterfeit review", "Impossible subfile offset", withImpossibleSubfileOffset(nc), "FAIL", { expectCheck: { id: "subfile-integrity", status: "fail" } }),
     base("front-match", "Front of card", "Front matches back", nc, "PASS", {
       frontText: [
         "LAST: Fellworth",

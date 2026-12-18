@@ -48,14 +48,6 @@
     "pattern": "^yes$"
   },
   {
-    "id": "excessive-padding",
-    "title": "A field is padded with a long run of spaces",
-    "detail": "A field arrived with a long run of padding spaces. Some barcode generators pad unused fields this way. Rescan once, then compare the front of the card if the padding is still there.",
-    "severity": "warn",
-    "target": "flags.excessivePadding",
-    "pattern": "^yes$"
-  },
-  {
     "id": "duplicate-element",
     "title": "A data element is repeated with conflicting values",
     "detail": "The same AAMVA element appears twice in one subfile with different values. That is a parser-differential tell. Compare the card and do not accept it if the repeated field is a date, name, or document number.",

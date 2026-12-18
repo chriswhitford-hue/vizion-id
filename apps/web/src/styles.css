@@ -237,6 +237,11 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .checks li[data-status="warn"] span { color: var(--review); }
 .checks li[data-status="fail"] span { color: var(--fail); }
 .checks p { margin: 2px 0 0; color: #3d4b5c; }
+.flagged-checks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.flagged-checks li { background: #fff; color: #1c2834; border: 2px solid var(--fail); border-radius: 12px; padding: 12px 14px; }
+.flagged-checks li[data-status="warn"] { border-color: var(--review); }
+.flagged-checks strong { display: block; font-size: 17px; }
+.flagged-checks p { margin: 4px 0 0; color: #1c2834; font-size: 16px; }
 
 .page { padding: 18px; }
 .page-head, .page-head .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }

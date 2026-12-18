@@ -113,6 +113,14 @@ export function buildStandardLicense(input: StandardLicenseInput): string {
   });
 }
 
+export function withImpossibleSubfileOffset(payload: string): string {
+  const typeIndex = payload.startsWith("@") ? 4 : 0;
+  const typeLen = payload.startsWith("ANSI", typeIndex) && /\d/.test(payload[typeIndex + 4] ?? "") ? 4 : 5;
+  const offsetAt = typeIndex + typeLen + 14;
+  if (!/^\d{4}$/.test(payload.slice(offsetAt, offsetAt + 4))) throw new Error("Could not locate the first subfile offset");
+  return `${payload.slice(0, offsetAt)}9999${payload.slice(offsetAt + 4)}`;
+}
+
 export function withBrokenSubfileLength(payload: string): string {
   const typeIndex = payload.startsWith("@") ? 4 : 0;
   const typeLen = payload.startsWith("ANSI", typeIndex) && /\d/.test(payload[typeIndex + 4] ?? "") ? 4 : 5;

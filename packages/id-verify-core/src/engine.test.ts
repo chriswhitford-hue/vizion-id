@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { encodingAlignedNumber } from "./aamva/dlEncoding.js";
 import { parseAamva } from "./aamva/parse.js";
-import { buildAamvaBarcode, buildStandardLicense, withBrokenSubfileLength, withMalformedCompliance } from "./aamva/build.js";
+import { buildAamvaBarcode, buildStandardLicense, withBrokenSubfileLength, withImpossibleSubfileOffset, withMalformedCompliance } from "./aamva/build.js";
 import { buildDodCode39, buildDodPdf417, buildIneBarcode, buildMilitaryBarcode } from "./docs/special.js";
 import { buildTd1, buildTd2, buildTd3, checkDigit, parseMrz } from "./mrz/mrz.js";
 import { getDefaultRules } from "./rules/defaults.js";
@@ -34,6 +34,7 @@ describe("rules pack", () => {
     expect(rules.jurisdictions.find((row) => row.code === "ICAO")?.maxValidityYears).toBe(10);
     expect(rules.jurisdictions.find((row) => row.code === "MX-INE")?.maxValidityYears).toBe(10);
     expect(rules.jurisdictions.find((row) => row.code === "US-MIL")?.maxValidityYears).toBe(10);
+    expect(rules.jurisdictions.find((row) => row.code === "NC")?.maxValidityYears).toBe(9);
     expect(rules.jurisdictions.find((row) => row.code === "NC")?.jurisdictionSubfilePrefix).toBe("ZN");
     expect(rules.jurisdictions.find((row) => row.code === "FL")?.dlEncodingRule).toBe("FL_LEGACY_PRE_2024_07_31");
     const iins = rules.jurisdictions.flatMap((row) => row.iins);
@@ -153,44 +154,55 @@ describe("AAMVA PDF417", () => {
       payload: license({
         iin: "636004",
         jurisdiction: "NC",
-        version: 1,
+        version: 10,
         documentNumber: "506918473",
         dateOfBirth: "1990-04-02",
-        issueDate: "2024-06-01",
-        expirationDate: "2030-06-01",
+        issueDate: "2010-06-01",
+        expirationDate: "2016-06-01",
       }),
       asOf: AS_OF,
       rules,
     });
     expect(oldVersion.checks.find((item) => item.id === "aamva-version")?.status).toBe("fail");
 
+    const lengthSlack = license({
+      iin: "636004",
+      jurisdiction: "NC",
+      documentNumber: "506918473",
+      dateOfBirth: "1990-04-02",
+      issueDate: "2022-04-02",
+      expirationDate: "2028-04-02",
+    });
+    const shortened = verifyDocument({
+      payload: withBrokenSubfileLength(lengthSlack),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(shortened.checks.find((item) => item.id === "subfile-integrity")?.status).toBe("pass");
+    expect(shortened.summary.lastName).toBe("FELLWORTH");
+    expect(shortened.verdict).toBe("PASS");
+
     const broken = verifyDocument({
-      payload: withBrokenSubfileLength(license({
-        iin: "636004",
-        jurisdiction: "NC",
-        documentNumber: "506918473",
-        dateOfBirth: "1990-04-02",
-        issueDate: "2022-04-02",
-        expirationDate: "2028-04-02",
-      })),
+      payload: withImpossibleSubfileOffset(lengthSlack),
       asOf: AS_OF,
       rules,
     });
     expect(broken.checks.find((item) => item.id === "subfile-integrity")?.status).toBe("fail");
 
-    const malformed = verifyDocument({
-      payload: withMalformedCompliance(license({
-        iin: "636004",
-        jurisdiction: "NC",
-        documentNumber: "506918473",
-        dateOfBirth: "1990-04-02",
-        issueDate: "2022-04-02",
-        expirationDate: "2028-04-02",
-      })),
+    const phoneHeader = verifyDocument({
+      payload: withMalformedCompliance(lengthSlack),
       asOf: AS_OF,
       rules,
     });
-    expect(malformed.checks.find((item) => item.id === "header-compliance")?.status).toBe("fail");
+    expect(phoneHeader.checks.find((item) => item.id === "header-compliance")?.status).toBe("pass");
+    expect(phoneHeader.verdict).toBe("PASS");
+
+    const truncated = verifyDocument({
+      payload: lengthSlack.replace("ANSI 636004", "ANSI XXXXXX"),
+      asOf: AS_OF,
+      rules,
+    });
+    expect(truncated.checks.find((item) => item.id === "header-compliance")?.status).toBe("fail");
 
     const underage = verifyDocument({
       payload: license({
@@ -641,8 +653,8 @@ describe("detection upgrades", () => {
     expect(leap.verdict).toBe("PASS");
   });
 
-  it("fails an issue date more than 90 days before the card revision and warns inside 90 days", () => {
-    const stale = verifyDocument({
+  it("accepts a replacement card issued before its card revision and fails a future revision date", () => {
+    const replacement = verifyDocument({
       payload: license({
         iin: "636004",
         jurisdiction: "NC",
@@ -654,23 +666,24 @@ describe("detection upgrades", () => {
       asOf: "2025-12-01",
       rules,
     });
-    expect(stale.checks.find((item) => item.id === "card-revision")?.status).toBe("fail");
-    expect(stale.verdict).toBe("FAIL");
+    expect(replacement.checks.find((item) => item.id === "card-revision")?.status).toBe("pass");
+    expect(replacement.checks.find((item) => item.id === "card-revision")?.detail).toMatch(/replacement/i);
+    expect(replacement.verdict).toBe("PASS");
 
-    const close = verifyDocument({
+    const future = verifyDocument({
       payload: license({
         iin: "636004",
         jurisdiction: "NC",
         ...base,
-        issueDate: "2020-06-01",
-        expirationDate: "2026-06-01",
-        extraElements: [["DDB", "07012020"]],
+        issueDate: "2024-06-01",
+        expirationDate: "2032-06-01",
+        extraElements: [["DDB", "01012030"]],
       }),
-      asOf: "2025-12-01",
+      asOf: AS_OF,
       rules,
     });
-    expect(close.checks.find((item) => item.id === "card-revision")?.status).toBe("warn");
-    expect(close.verdict).toBe("REVIEW");
+    expect(future.checks.find((item) => item.id === "card-revision")?.status).toBe("fail");
+    expect(future.verdict).toBe("FAIL");
   });
 
   it("reviews a North Carolina barcode with a Virginia address and warns on a Florida subfile", () => {
@@ -918,7 +931,7 @@ describe("detection upgrades", () => {
     expect(tampered?.checkFailures.length).toBeGreaterThan(0);
   });
 
-  it("warns on impossible weight and unknown hair color", () => {
+  it("warns on an unusual weight and accepts state hair, eye, and REAL ID codes", () => {
     const light = verifyDocument({
       payload: license({ iin: "636004", jurisdiction: "NC", ...base, extraElements: [["DAW", "30"]] }),
       asOf: AS_OF,
@@ -932,10 +945,157 @@ describe("detection upgrades", () => {
     });
     expect(odd.checks.find((item) => item.id === "physical-descriptors")?.status).toBe("warn");
     const real = verifyDocument({
-      payload: license({ iin: "636004", jurisdiction: "NC", ...base, extraElements: [["DDA", "X"]] }),
+      payload: license({ iin: "636004", jurisdiction: "NC", ...base, extraElements: [["DDA", "C"], ["DAY", "HZL"], ["DAZ", "HZL"], ["DAK", "276010000            "]] }),
       asOf: AS_OF,
       rules,
     });
-    expect(real.checks.find((item) => item.id === "field-enums")?.status).toBe("warn");
+    expect(real.checks.find((item) => item.id === "field-enums")?.status).not.toBe("warn");
+    expect(real.checks.find((item) => item.id === "physical-descriptors")?.status).toBe("pass");
+    expect(real.checks.some((item) => item.id.startsWith("signature:"))).toBe(false);
+    expect(real.verdict).toBe("PASS");
+  });
+});
+
+describe("realistic North Carolina REAL IDs", () => {
+  const nc = {
+    iin: "636004",
+    jurisdiction: "NC",
+    documentNumber: "000012345678",
+    dateOfBirth: "1990-04-02",
+    firstName: "CHRIS",
+    lastName: "WHITFORD",
+    middleName: "A",
+    city: "RALEIGH",
+    postal: "27601",
+  };
+
+  function passes(payload: string, asOf = AS_OF) {
+    const result = verifyDocument({ payload, asOf, rules });
+    const flagged = result.checks.filter((item) => item.status !== "pass").map((item) => `${item.id}: ${item.detail}`);
+    expect(flagged, flagged.join(" | ")).toEqual([]);
+    expect(result.verdict).toBe("PASS");
+    return result;
+  }
+
+  it("accepts an 8.5-year early renewal", () => {
+    const result = passes(license({ ...nc, version: 9, issueDate: "2018-12-01", expirationDate: "2027-06-01" }));
+    expect(result.checks.find((item) => item.id === "date-sanity")?.status).toBe("pass");
+  });
+
+  it("accepts a declared length that is 2 bytes short and a stripped trailing return", () => {
+    const payload = license({ ...nc, issueDate: "2022-04-02", expirationDate: "2030-04-02" });
+    const numericAt = 9;
+    const count = Number(payload.slice(numericAt + 10, numericAt + 12));
+    const headerEnd = numericAt + 12;
+    let shortened = payload;
+    for (let index = 0; index < count; index += 1) {
+      const lengthAt = headerEnd + index * 10 + 6;
+      const declared = Number(shortened.slice(lengthAt, lengthAt + 4)) - 2;
+      shortened = `${shortened.slice(0, lengthAt)}${String(declared).padStart(4, "0")}${shortened.slice(lengthAt + 4)}`;
+    }
+    if (shortened.endsWith("\r")) shortened = shortened.slice(0, -1);
+    const result = passes(shortened);
+    expect(result.summary.documentNumber).toBe("000012345678");
+    expect(result.summary.lastName).toBe("WHITFORD");
+  });
+
+  it("accepts a card that omits restrictions, endorsements, and truncation flags", () => {
+    const result = passes(buildAamvaBarcode({
+      iin: "636004",
+      version: 9,
+      elements: [
+        ["DCS", "WHITFORD"],
+        ["DAC", "CHRIS"],
+        ["DAD", "A"],
+        ["DAQ", "000012345678"],
+        ["DBB", "04021990"],
+        ["DBA", "04022030"],
+        ["DBD", "08152024"],
+        ["DBC", "1"],
+        ["DAU", "070 IN"],
+        ["DAY", "BRO"],
+        ["DAG", "418 OAK ST"],
+        ["DAI", "RALEIGH"],
+        ["DAJ", "NC"],
+        ["DAK", "27601"],
+        ["DCG", "USA"],
+        ["DCF", "NC847291035"],
+        ["DCA", "C"],
+      ],
+      jurisdictionSubfileType: "ZN",
+      jurisdictionElements: [["ZZA", "CDS"]],
+    }));
+    expect(result.checks.find((item) => item.id === "mandatory-aamva")?.status).toBe("pass");
+    expect(result.checks.find((item) => item.id === "nc-polycarbonate")?.status).toBe("pass");
+  });
+
+  it("accepts a replacement card whose issue date is two years before the revision", () => {
+    const result = passes(license({
+      ...nc,
+      issueDate: "2022-05-01",
+      expirationDate: "2030-05-01",
+      extraElements: [["DDB", "05012024"]],
+    }));
+    expect(result.checks.find((item) => item.id === "card-revision")?.status).toBe("pass");
+    expect(result.checks.find((item) => item.id === "card-revision")?.detail).toMatch(/newer revision date/i);
+  });
+
+  it("accepts AAMVA versions 8 and 9 issued in 2025 and 2026", () => {
+    const v8 = passes(license({ ...nc, version: 8, issueDate: "2026-02-01", expirationDate: "2034-02-01" }));
+    expect(v8.checks.find((item) => item.id === "aamva-version")?.status).toBe("pass");
+    const v9 = passes(license({ ...nc, version: 9, issueDate: "2025-06-15", expirationDate: "2033-06-15" }));
+    expect(v9.checks.find((item) => item.id === "aamva-version")?.status).toBe("pass");
+    expect(v9.aamvaVersion).toBe(9);
+  });
+
+  it("accepts phone-normalized compliance headers", () => {
+    const payload = license({ ...nc, issueDate: "2024-08-15", expirationDate: "2032-08-15" });
+    const normalized = payload.replace(/\r/g, "\n");
+    const result = passes(normalized);
+    expect(parseAamva(normalized)?.compliance).toBe("exact");
+    expect(result.summary.firstName).toBe("CHRIS");
+    for (const prefix of ["@\r\n\x1e\r", "@\n\x1c\r", "@\r\x1e\r", "@\n\x1e"]) {
+      const delta = prefix.length - 4;
+      const numericAt = 9;
+      const count = Number(payload.slice(numericAt + 10, numericAt + 12));
+      const headerEnd = numericAt + 12;
+      let shifted = payload;
+      for (let index = 0; index < count; index += 1) {
+        const offsetAt = headerEnd + index * 10 + 2;
+        const offset = Number(shifted.slice(offsetAt, offsetAt + 4)) + delta;
+        shifted = `${shifted.slice(0, offsetAt)}${String(offset).padStart(4, "0")}${shifted.slice(offsetAt + 4)}`;
+      }
+      const retargeted = prefix + shifted.slice(4);
+      expect(parseAamva(retargeted)?.compliance).toBe("exact");
+      passes(retargeted);
+    }
+  });
+
+  it("passes with the North Carolina subfile missing or alongside a second jurisdiction subfile", () => {
+    const omitted = passes(license({
+      ...nc,
+      issueDate: "2023-04-02",
+      expirationDate: "2031-04-02",
+      includeJurisdictionSubfile: false,
+    }));
+    expect(omitted.checks.find((item) => item.id === "subfile-prefix")?.status).toBe("pass");
+    const both = buildAamvaBarcode({
+      iin: "636004",
+      subfiles: [
+        {
+          type: "DL",
+          elements: [
+            ["DCS", "WHITFORD"], ["DAC", "CHRIS"], ["DAQ", "000012345678"],
+            ["DBB", "04021990"], ["DBA", "04022030"], ["DBD", "04022022"],
+            ["DAJ", "NC"], ["DCG", "USA"], ["DCF", "NC847291035"], ["DBC", "1"],
+          ],
+        },
+        { type: "ZN", elements: [["ZZA", "CDS"]] },
+        { type: "ZF", elements: [["ZZA", "EXTRA"]] },
+      ],
+    });
+    const extra = passes(both);
+    expect(extra.checks.find((item) => item.id === "subfile-prefix")?.status).toBe("pass");
+    expect(extra.jurisdictionSubfileTypes).toEqual(["ZN", "ZF"]);
   });
 });

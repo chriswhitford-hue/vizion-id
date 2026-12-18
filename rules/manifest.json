@@ -1,6 +1,6 @@
 {
   "packId": "cds.vizion-id.rules",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "published": "2026-12-18",
   "publisher": "CDS Group, Inc.",
   "description": "Hot-reloadable jurisdiction and counterfeit rules for VIZION ID. Edit these JSON files to add a newly assigned IIN, a changed driver-license number shape, an AAMVA version window, or a barcode fingerprint. The engine does not need a code change to pick them up.",
