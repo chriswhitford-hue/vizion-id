@@ -37,6 +37,14 @@ export async function openRearCamera(): Promise<MediaStream> {
       audio: false,
       video: {
         facingMode: { ideal: "environment" },
+        width: { min: 1280, ideal: 3840 },
+        height: { min: 720, ideal: 2160 },
+      },
+    },
+    {
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
         width: { ideal: 1920 },
         height: { ideal: 1080 },
       },

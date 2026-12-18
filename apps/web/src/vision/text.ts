@@ -28,15 +28,17 @@ export function extractMrz(raw: string): string | null {
     .toUpperCase()
     .split(/\r?\n/)
     .map((line) => line.replace(/[^A-Z0-9<]/g, ""))
-    .filter((line) => MRZ_LINE.test(line));
+    .filter((line) => MRZ_LINE.test(line) && line.includes("<"));
   if (lines.length >= 2) {
     const pick = (length: number, count: number) => {
       const matching = lines.filter((line) => line.length === length);
       return matching.length >= count ? matching.slice(0, count).join("\n") : null;
     };
-    return pick(44, 2) ?? pick(36, 2) ?? pick(30, 3) ?? lines.slice(0, 3).join("\n");
+    const picked = pick(44, 2) ?? pick(36, 2) ?? pick(30, 3);
+    if (picked) return picked;
   }
   const compact = raw.toUpperCase().replace(/[^A-Z0-9<]/g, "");
+  if (!compact.includes("<")) return null;
   if (compact.length === 88 || compact.length === 72) {
     const half = compact.length / 2;
     return `${compact.slice(0, half)}\n${compact.slice(half)}`;
@@ -48,7 +50,10 @@ export function extractMrz(raw: string): string | null {
 export function extractScanText(raw: string): string | null {
   const mrz = extractMrz(raw);
   if (mrz) return mrz;
-  if (/ANSI|DAQ|DCS|USMIL|MEXINE|MIL\^/.test(raw)) return raw;
+  if (/ANSI\s+\d{6}/.test(raw)) return raw;
+  if (raw.includes("AAMVA") && (raw.includes("DAQ") || raw.includes("ANSI"))) return raw;
+  if (/(?:^|[\n\r\x1e])DAQ/.test(raw) && /(?:^|[\n\r\x1e])DBB/.test(raw)) return raw;
+  if (raw.includes("MEXINE") || raw.includes("USMIL") || raw.includes("MIL^")) return raw;
   return null;
 }
 

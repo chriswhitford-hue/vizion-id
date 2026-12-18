@@ -129,7 +129,7 @@ export function MobileScan({
 
       const tick = async () => {
         if (stopped || lockRef.current || !videoRef.current) return;
-        const frame = frameFromVideo(videoRef.current, canvas, stepRef.current === "front" ? 1600 : 1920);
+        const frame = frameFromVideo(videoRef.current, canvas, stepRef.current === "front" ? 1600 : 2560);
         if (!frame) {
           if (!stopped) timer.id = window.setTimeout(() => void tick(), 200);
           return;
@@ -308,7 +308,7 @@ export function MobileScan({
     if (!video || lockRef.current) return;
     lockRef.current = true;
     const canvas = document.createElement("canvas");
-    const frame = frameFromVideo(video, canvas, stepRef.current === "front" ? 2000 : 1920);
+    const frame = frameFromVideo(video, canvas, stepRef.current === "front" ? 2000 : 2560);
     canvas.width = 0;
     canvas.height = 0;
     if (!frame) {
