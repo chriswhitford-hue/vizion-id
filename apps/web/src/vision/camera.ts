@@ -78,14 +78,33 @@ export async function attachStream(video: HTMLVideoElement, stream: MediaStream)
   await video.play();
 }
 
+interface RearCameraCapabilities {
+  focusMode?: string[];
+  exposureMode?: string[];
+  sharpness?: { min?: number; max?: number };
+  zoom?: { min?: number; max?: number };
+}
+
 export async function preferContinuousFocus(stream: MediaStream): Promise<void> {
   const track = stream.getVideoTracks()[0];
-  const capabilities = track?.getCapabilities?.() as { focusMode?: string[] } | undefined;
-  if (!capabilities?.focusMode?.includes("continuous")) return;
+  if (!track?.applyConstraints || !track.getCapabilities) return;
+  const capabilities = track.getCapabilities() as RearCameraCapabilities;
+  const advanced: MediaTrackConstraintSet[] = [];
+  if (capabilities.focusMode?.includes("continuous")) advanced.push({ focusMode: "continuous" } as MediaTrackConstraintSet);
+  if (capabilities.exposureMode?.includes("continuous")) advanced.push({ exposureMode: "continuous" } as MediaTrackConstraintSet);
+  if (typeof capabilities.sharpness?.max === "number") advanced.push({ sharpness: capabilities.sharpness.max } as MediaTrackConstraintSet);
+  if (typeof capabilities.zoom?.min === "number") advanced.push({ zoom: capabilities.zoom.min } as MediaTrackConstraintSet);
+  if (!advanced.length) return;
   try {
-    await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] });
+    await track.applyConstraints({ advanced });
   } catch {
-    // The camera opened. Continuous focus is optional.
+    for (const constraint of advanced) {
+      try {
+        await track.applyConstraints({ advanced: [constraint] });
+      } catch {
+        // The preview is already open. Sharpening hints are optional.
+      }
+    }
   }
 }
 

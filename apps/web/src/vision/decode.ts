@@ -1,17 +1,18 @@
 import { isIdBarcodePayload, readBarcode } from "./barcode.js";
 import { prepareFrontPixels, type PixelImage } from "./frame.js";
-import { downscaleImageData, imageDataFromBlob } from "./image.js";
+import { downscaleImageData, frontImageFromBlob, imageDataFromBlob } from "./image.js";
 import { recognizeText } from "./ocr.js";
 import { discardPixels, extractScanText } from "./text.js";
 
-export function frontOcrImage(image: PixelImage): ImageData {
-  const prepared = prepareFrontPixels(image);
+export function frontOcrImage(image: PixelImage, options?: { cropped?: boolean }): ImageData {
+  const prepared = prepareFrontPixels(image, options);
   const canvas = document.createElement("canvas");
   canvas.width = prepared.width;
   canvas.height = prepared.height;
   const context = canvas.getContext("2d");
   const output = context?.createImageData(prepared.width, prepared.height) ?? new ImageData(prepared.width, prepared.height);
   output.data.set(prepared.data);
+  discardPixels(prepared.data);
   canvas.width = 0;
   canvas.height = 0;
   return output;
@@ -40,9 +41,14 @@ export async function decodeBackBlob(blob: Blob, options?: { barcodeOnly?: boole
 }
 
 export async function readFrontBlob(blob: Blob): Promise<string> {
-  const image = await imageDataFromBlob(blob, 2000);
+  const image = await frontImageFromBlob(blob);
   try {
-    return (await recognizeText(frontOcrImage(image))).trim();
+    const prepared = frontOcrImage(image, { cropped: true });
+    try {
+      return (await recognizeText(prepared)).trim();
+    } finally {
+      discardPixels(prepared.data);
+    }
   } finally {
     discardPixels(image.data);
   }

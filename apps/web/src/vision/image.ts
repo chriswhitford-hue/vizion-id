@@ -1,3 +1,5 @@
+import { FRONT_CARD_MAX, cardSampleRect } from "./frame.js";
+
 function drawBitmap(bitmap: ImageBitmap, maxEdge: number): ImageData {
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -62,4 +64,46 @@ export function frameFromVideo(video: HTMLVideoElement, canvas: HTMLCanvasElemen
   if (!context) return null;
   context.drawImage(video, 0, 0, width, height);
   return context.getImageData(0, 0, width, height);
+}
+
+function drawCrop(
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  canvas: HTMLCanvasElement,
+  maxWidth: number,
+): ImageData | null {
+  const crop = cardSampleRect(sourceWidth, sourceHeight);
+  const scale = Math.min(1, maxWidth / crop.width);
+  const width = Math.max(1, Math.round(crop.width * scale));
+  const height = Math.max(1, Math.round(crop.height * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height);
+  const data = context.getImageData(0, 0, width, height);
+  context.clearRect(0, 0, width, height);
+  return data;
+}
+
+export function frontFrameFromVideo(video: HTMLVideoElement, canvas: HTMLCanvasElement, maxWidth = FRONT_CARD_MAX): ImageData | null {
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+  if (!sourceWidth || !sourceHeight || video.readyState < 2) return null;
+  return drawCrop(video, sourceWidth, sourceHeight, canvas, maxWidth);
+}
+
+export async function frontImageFromBlob(blob: Blob, maxWidth = FRONT_CARD_MAX): Promise<ImageData> {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  try {
+    const data = drawCrop(bitmap, bitmap.width, bitmap.height, canvas, maxWidth);
+    if (!data) throw new Error("This browser cannot read a photo.");
+    return data;
+  } finally {
+    bitmap.close();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }

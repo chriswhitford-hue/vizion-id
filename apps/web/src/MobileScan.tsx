@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { prepareBarcodeReader, readBarcode } from "./vision/barcode.js";
 import { attachStream, cameraErrorMessage, openRearCamera, setCameraTorch, stopStream, torchAvailable } from "./vision/camera.js";
 import { decodeBackBlob, frontOcrImage, readFrontBlob } from "./vision/decode.js";
-import { FRONT_HINT, GuideTracker } from "./vision/frame.js";
-import { frameFromVideo } from "./vision/image.js";
+import { FRONT_HINT, GuideTracker, selectSharpestFrame } from "./vision/frame.js";
+import { frameFromVideo, frontFrameFromVideo } from "./vision/image.js";
 import { loadOcrWorker, recognizeText } from "./vision/ocr.js";
 import { discardPixels, extractScanText, looksLikeMilitary } from "./vision/text.js";
 
@@ -11,6 +11,30 @@ type Step = "back" | "front" | "done";
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+const FRONT_GUIDE_EDGE = 360;
+const FRONT_GUIDE_MS = 110;
+const BURST_FRAMES = 3;
+const BURST_GAP_MS = 60;
+
+async function sharpestFront(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<ImageData | null> {
+  const frames: ImageData[] = [];
+  try {
+    for (let index = 0; index < BURST_FRAMES; index += 1) {
+      const frame = frontFrameFromVideo(video, canvas);
+      if (frame) frames.push(frame);
+      if (index < BURST_FRAMES - 1) await wait(BURST_GAP_MS);
+    }
+    const best = selectSharpestFrame(frames);
+    for (const frame of frames) {
+      if (frame !== best) discardPixels(frame.data);
+    }
+    return best;
+  } catch (error) {
+    for (const frame of frames) discardPixels(frame.data);
+    throw error;
+  }
 }
 
 export function MobileScan({
@@ -88,6 +112,7 @@ export function MobileScan({
     let lastOcr = 0;
     const timer = { id: 0 };
     const canvas = document.createElement("canvas");
+    const burstCanvas = document.createElement("canvas");
     const tracker = new GuideTracker();
     let armFrontAt = 0;
     const toneNow = { value: "grey" as "grey" | "green" };
@@ -129,9 +154,9 @@ export function MobileScan({
 
       const tick = async () => {
         if (stopped || lockRef.current || !videoRef.current) return;
-        const frame = frameFromVideo(videoRef.current, canvas, stepRef.current === "front" ? 1600 : 2560);
+        const frame = frameFromVideo(videoRef.current, canvas, stepRef.current === "front" ? FRONT_GUIDE_EDGE : 2560);
         if (!frame) {
-          if (!stopped) timer.id = window.setTimeout(() => void tick(), 200);
+          if (!stopped) timer.id = window.setTimeout(() => void tick(), stepRef.current === "front" ? FRONT_GUIDE_MS : 200);
           return;
         }
         try {
@@ -170,26 +195,46 @@ export function MobileScan({
               const decision = tracker.push(frame);
               mark(decision.tone);
               paintHint(decision.hint);
-              if (decision.tone === "green" && !stopped && !lockRef.current) {
+              if (decision.tone === "green" && !stopped && !lockRef.current && videoRef.current) {
                 lockRef.current = true;
                 try {
-                  await wait(220);
-                  const text = (await recognizeText(frontOcrImage(frame))).trim();
-                  if (!text || stopped) {
-                    mark("grey");
-                    tracker.reset();
-                    paintHint(FRONT_HINT.text);
-                    if (!stopped) setError("No printed text was found. Hold the front steady in the frame, or take a photo. The picture was discarded.");
+                  const best = await sharpestFront(videoRef.current, burstCanvas);
+                  if (!best || stopped) {
+                    if (best) discardPixels(best.data);
+                    if (!stopped) {
+                      mark("grey");
+                      tracker.reset();
+                      paintHint(FRONT_HINT.text);
+                      setError("No printed text was found. Hold the front steady in the frame, or take a photo. The picture was discarded.");
+                    }
                   } else {
-                    stopped = true;
-                    window.clearTimeout(timer.id);
-                    stopStream(videoRef.current);
-                    setCameraOn(false);
-                    setStatus("Front text was read locally and the photo was discarded.");
-                    setStep("done");
-                    stepRef.current = "done";
-                    onVerifyRef.current(payloadRef.current, text);
-                    return;
+                    let text = "";
+                    try {
+                      const prepared = frontOcrImage(best, { cropped: true });
+                      try {
+                        text = (await recognizeText(prepared)).trim();
+                      } finally {
+                        discardPixels(prepared.data);
+                      }
+                    } finally {
+                      discardPixels(best.data);
+                    }
+                    if (!text || stopped) {
+                      mark("grey");
+                      tracker.reset();
+                      paintHint(FRONT_HINT.text);
+                      if (!stopped) setError("No printed text was found. Hold the front steady in the frame, or take a photo. The picture was discarded.");
+                    } else {
+                      stopped = true;
+                      window.clearTimeout(timer.id);
+                      stopStream(videoRef.current);
+                      setCameraOn(false);
+                      setStatus("Front text was read locally and the photo was discarded.");
+                      setStep("done");
+                      stepRef.current = "done";
+                      onVerifyRef.current(payloadRef.current, text);
+                      return;
+                    }
                   }
                 } finally {
                   lockRef.current = false;
@@ -202,7 +247,7 @@ export function MobileScan({
         } finally {
           discardPixels(frame.data);
         }
-        if (!stopped) timer.id = window.setTimeout(() => void tick(), stepRef.current === "front" ? 180 : 320);
+        if (!stopped) timer.id = window.setTimeout(() => void tick(), stepRef.current === "front" ? FRONT_GUIDE_MS : 320);
       };
       timer.id = window.setTimeout(() => void tick(), 280);
     })();
@@ -215,6 +260,8 @@ export function MobileScan({
       stopStream(videoRef.current);
       canvas.width = 0;
       canvas.height = 0;
+      burstCanvas.width = 0;
+      burstCanvas.height = 0;
     };
   }, [cameraOn]);
 
@@ -308,19 +355,28 @@ export function MobileScan({
     if (!video || lockRef.current) return;
     lockRef.current = true;
     const canvas = document.createElement("canvas");
-    const frame = frameFromVideo(video, canvas, stepRef.current === "front" ? 2000 : 2560);
-    canvas.width = 0;
-    canvas.height = 0;
-    if (!frame) {
-      lockRef.current = false;
-      setError("The camera frame was empty. Nothing was saved.");
-      return;
-    }
     setReading(true);
     paintTone("green");
+    let frame: ImageData | null = null;
     try {
       if (stepRef.current === "front") {
-        const text = (await recognizeText(stepRef.current === "front" ? frontOcrImage(frame) : frame)).trim();
+        frame = await sharpestFront(video, canvas);
+        canvas.width = 0;
+        canvas.height = 0;
+        if (!frame) {
+          paintTone("grey");
+          setError("The camera frame was empty. Nothing was saved.");
+          return;
+        }
+        const prepared = frontOcrImage(frame, { cropped: true });
+        discardPixels(frame.data);
+        frame = null;
+        let text = "";
+        try {
+          text = (await recognizeText(prepared)).trim();
+        } finally {
+          discardPixels(prepared.data);
+        }
         if (!text) {
           paintTone("grey");
           setError("No printed text was found. Hold the front steady, or take a photo. The picture was discarded.");
@@ -331,6 +387,14 @@ export function MobileScan({
         setStep("done");
         stepRef.current = "done";
         onVerify(payloadRef.current, text);
+        return;
+      }
+      frame = frameFromVideo(video, canvas, 2560);
+      canvas.width = 0;
+      canvas.height = 0;
+      if (!frame) {
+        paintTone("grey");
+        setError("The camera frame was empty. Nothing was saved.");
         return;
       }
       const barcode = await readBarcode(frame);
@@ -347,7 +411,9 @@ export function MobileScan({
       paintTone("grey");
       setError(cause instanceof Error ? `${cause.message} The photo was discarded.` : "That frame could not be read. It was discarded.");
     } finally {
-      discardPixels(frame.data);
+      if (frame) discardPixels(frame.data);
+      canvas.width = 0;
+      canvas.height = 0;
       lockRef.current = false;
       setReading(false);
     }

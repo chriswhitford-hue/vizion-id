@@ -9,7 +9,7 @@ import { visionAssets } from "./assets.js";
 import { chooseIdPayload, readBarcode, type BarcodeRead } from "./barcode.js";
 import { cameraErrorMessage } from "./camera.js";
 import { visionPathsAreLocal } from "./paths.js";
-import { FRONT_HINT, GuideTracker, guideRect, type PixelImage } from "./frame.js";
+import { FRONT_CARD_MAX, FRONT_HINT, GuideTracker, cardSampleRect, guideRect, prepareFrontPixels, selectSharpestFrame, type PixelImage } from "./frame.js";
 import { bytesToLatin1, discardPixels, extractMrz, extractScanText, looksLikeMilitary, payloadFromRead } from "./text.js";
 
 function licenseCard(width: number, height: number, kind: "sharp" | "soft" | "washed", shift = 0): PixelImage {
@@ -33,6 +33,65 @@ function licenseCard(width: number, height: number, kind: "sharp" | "soft" | "wa
     }
   }
   return { width, height, data };
+}
+
+function flattenEdge(image: PixelImage, side: "top" | "bottom"): PixelImage {
+  const data = new Uint8ClampedArray(image.data);
+  const box = guideRect(image.width, image.height);
+  const depth = 28;
+  for (let y = box.y; y < box.y + box.height; y += 1) {
+    for (let x = box.x; x < box.x + box.width; x += 1) {
+      const hit = side === "top" ? y < box.y + depth : y >= box.y + box.height - depth;
+      if (!hit) continue;
+      const index = (y * image.width + x) * 4;
+      data[index] = 226;
+      data[index + 1] = 226;
+      data[index + 2] = 226;
+    }
+  }
+  return { width: image.width, height: image.height, data };
+}
+
+function laserCard(width: number, height: number): PixelImage {
+  const box = guideRect(width, height);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const inside = x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+      const stroke = inside
+        && x > box.x + box.width * 0.3
+        && x < box.x + box.width * 0.7
+        && y > box.y + box.height * 0.3
+        && y < box.y + box.height * 0.7
+        && (x - box.x) % 4 === 0;
+      const glare = inside && x < box.x + 48 && y < box.y + 48;
+      const value = glare ? 255 : !inside ? 48 : stroke ? 202 : 224;
+      const index = (y * width + x) * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+function neighborContrast(image: PixelImage): number {
+  const x0 = Math.floor(image.width * 0.35);
+  const x1 = Math.max(x0 + 2, Math.floor(image.width * 0.65));
+  const y0 = Math.floor(image.height * 0.35);
+  const y1 = Math.max(y0 + 2, Math.floor(image.height * 0.65));
+  let sum = 0;
+  let count = 0;
+  for (let y = y0; y < y1; y += 1) {
+    for (let x = x0; x < x1 - 1; x += 1) {
+      const left = image.data[(y * image.width + x) * 4] ?? 0;
+      const right = image.data[(y * image.width + x + 1) * 4] ?? 0;
+      sum += Math.abs(left - right);
+      count += 1;
+    }
+  }
+  return count ? sum / count : 0;
 }
 
 function pixels(width: number, height: number, pixel: (x: number, y: number) => number): PixelImage {
@@ -126,7 +185,7 @@ describe("on-device vision helpers", () => {
 
     const washed = new GuideTracker().push(licenseCard(320, 180, "washed"));
     expect(washed.textClear).toBe(false);
-    expect(washed.glare).toBeGreaterThan(0.12);
+    expect(washed.glare).toBeGreaterThan(0.18);
     expect(washed.hint).toBe(FRONT_HINT.glare);
     expect(washed.tone).toBe("grey");
 
@@ -135,6 +194,85 @@ describe("on-device vision helpers", () => {
     const shifted = licenseCard(320, 180, "sharp", 10);
     expect(moving.push(shifted).still).toBe(false);
     expect(moving.push(shifted).tone).toBe("grey");
+  });
+
+  it("locks the front guide with three edges and keeps a one-frame wobble from resetting", () => {
+    const card = licenseCard(320, 180, "sharp");
+    const covered = flattenEdge(card, "top");
+    const tracker = new GuideTracker();
+    const first = tracker.push(covered);
+    expect(first.edges).toBe(true);
+    expect(first.textClear).toBe(true);
+    expect(first.steady).toBe(1);
+    expect(first.tone).toBe("grey");
+    const second = tracker.push(covered);
+    expect(second.steady).toBe(2);
+    expect(second.tone).toBe("green");
+    expect(second.hint).toBe(FRONT_HINT.capture);
+
+    const both = flattenEdge(flattenEdge(card, "top"), "bottom");
+    expect(new GuideTracker().push(both).edges).toBe(false);
+
+    const steady = new GuideTracker();
+    steady.push(card);
+    expect(steady.push(card).tone).toBe("green");
+    const micro = steady.push(licenseCard(320, 180, "sharp", 4));
+    expect(micro.still).toBe(true);
+    expect(micro.steady).toBe(3);
+    expect(micro.tone).toBe("green");
+
+    const held = new GuideTracker();
+    held.push(card);
+    held.push(card);
+    held.push(card);
+    const spared = held.push(licenseCard(320, 180, "sharp", 10));
+    expect(spared.still).toBe(false);
+    expect(spared.steady).toBe(2);
+    expect(spared.tone).toBe("green");
+
+    const brief = new GuideTracker();
+    brief.push(card);
+    brief.push(card);
+    const settled = licenseCard(320, 180, "sharp", 10);
+    const lost = brief.push(settled);
+    expect(lost.still).toBe(false);
+    expect(lost.steady).toBe(1);
+    expect(lost.tone).toBe("grey");
+    const recovered = brief.push(settled);
+    expect(recovered.still).toBe(true);
+    expect(recovered.steady).toBe(2);
+    expect(recovered.tone).toBe("green");
+  });
+
+  it("picks the sharpest frame from a short burst", () => {
+    const sharp = licenseCard(320, 180, "sharp");
+    const soft = licenseCard(320, 180, "soft");
+    const blur = licenseCard(320, 180, "washed");
+    expect(selectSharpestFrame([soft, blur, sharp])).toBe(sharp);
+    expect(selectSharpestFrame([])).toBeNull();
+  });
+
+  it("lifts laser-engraved strokes when a specular highlight is in the corner", () => {
+    const source = laserCard(640, 400);
+    const before = neighborContrast(source);
+    const prepared = prepareFrontPixels(source);
+    const after = neighborContrast(prepared);
+    expect(prepared.width).toBeLessThan(source.width);
+    expect(prepared.width).toBeLessThanOrEqual(FRONT_CARD_MAX);
+    expect(prepared.width).toBe(cardSampleRect(source.width, source.height).width);
+    expect(after).toBeGreaterThan(before * 2);
+    const box = guideRect(source.width, source.height);
+    const crop = cardSampleRect(source.width, source.height);
+    const glareIndex = ((box.y - crop.y + 8) * prepared.width + (box.x - crop.x + 8)) * 4;
+    expect(prepared.data[glareIndex] ?? 0).toBeGreaterThan(180);
+    const wide = pixels(2600, 90, (x, y) => (x % 4 === 0 && y > 24 && y < 66 ? 176 : 220));
+    const capped = prepareFrontPixels(wide, { cropped: true });
+    expect(capped.width).toBe(FRONT_CARD_MAX);
+    expect(capped.height).toBeLessThan(wide.height);
+    discardPixels(prepared.data);
+    discardPixels(source.data);
+    discardPixels(capped.data);
+    discardPixels(wide.data);
   });
 
   it("round-trips a PDF417 barcode without BarcodeDetector", async () => {
